@@ -4,6 +4,7 @@ import { Facebook, Instagram, Mail, Music2, Twitter, Youtube } from "lucide-reac
 import BorderGlow from "@/components/BorderGlow";
 import { Link } from "react-router-dom";
 import Particles from "@/components/Particles";
+import { navItems } from "@/data/blog";
 import { useThemeStore } from "@/store/themeStore";
 
 export default function FooterSection() {
@@ -36,11 +37,7 @@ export default function FooterSection() {
   const footerGroups = [
     {
       title: "浏览",
-      links: [
-        { label: "首页", href: "/" },
-        { label: "学习记录", href: "/category/learning-notes" },
-        { label: "作品集", href: "/category/portfolio" },
-      ],
+      links: navItems,
     },
     {
       title: "联系",

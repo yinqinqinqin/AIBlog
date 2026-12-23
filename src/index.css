@@ -9228,3 +9228,20 @@ body {
   line-height: 1.6;
   letter-spacing: 0.1em;
 }
+
+@media (min-width: 901px) and (max-width: 1190px) {
+  .site-header__nav .dock-panel { gap: 7px; }
+  .site-header__nav .dock-item { padding-inline: 10px; }
+}
+@media (max-width: 480px) {
+  .site-header__nav {
+    left: 0;
+    transform: none;
+    width: calc(100% - 36px);
+    max-width: none;
+  }
+  .site-header__nav .dock-item {
+    min-width: 0 !important;
+    padding-inline: clamp(2px, 1vw, 5px);
+  }
+}

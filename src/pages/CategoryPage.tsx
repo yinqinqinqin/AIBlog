@@ -1,4 +1,4 @@
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import ArticleCard from "@/components/ArticleCard";
 import CategoryArticleDirectory from "@/components/CategoryArticleDirectory";
 import FooterSection from "@/components/FooterSection";
@@ -8,6 +8,7 @@ import InterviewResourceToolCard, {
 import RevealOnView from "@/components/RevealOnView";
 import SectionBadge from "@/components/SectionBadge";
 import StudyPlanSystem from "@/components/StudyPlanSystem";
+import Toolbox from "@/components/Toolbox";
 import {
   getArticlesByCategory,
   getCategoryByKey,
@@ -70,10 +71,7 @@ export default function CategoryPage() {
   const categoryArticles = getArticlesByCategory(categoryKey);
   const isStudyPlanPage = categoryKey === "study-plan";
 
-  if (categoryKey === "tools") {
-    return <Navigate replace to="/category/knowledge-base" />;
-  }
-
+  const isToolsPage = categoryKey === "tools";
   const isKnowledgeBasePage = categoryKey === "knowledge-base";
 
   return (
@@ -85,12 +83,14 @@ export default function CategoryPage() {
               <h1><SectionBadge text={category?.label ?? ""} /></h1>
               <p>{category?.description}</p>
             </div>
-            {!isStudyPlanPage && !isKnowledgeBasePage ? (
+            {!isStudyPlanPage && !isKnowledgeBasePage && !isToolsPage ? (
               <span className="category-page__count">{categoryArticles.length} 篇内容</span>
             ) : null}
           </section>
 
-          {isStudyPlanPage ? (
+          {isToolsPage ? (
+            <Toolbox />
+          ) : isStudyPlanPage ? (
             <StudyPlanSystem plan={studyPlanSystem} />
           ) : isKnowledgeBasePage ? (
             <section className="tool-catalog" aria-label="知识库分类">

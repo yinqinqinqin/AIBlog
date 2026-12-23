@@ -130,7 +130,7 @@ function AppRoutes() {
             <Route path="/tools/ue5-mobile-optimization/:pageId" element={<Ue5MobileOptimizationPage />} />
             <Route path="/tools/ue5-asset-pipeline" element={<Ue5AssetPipelinePage />} />
             <Route path="/tools/ue5-asset-pipeline/:pageId" element={<Ue5AssetPipelinePage />} />
-            <Route path="/tools" element={<Navigate replace to="/category/knowledge-base" />} />
+            <Route path="/tools" element={<Navigate replace to="/category/tools" />} />
             <Route path="/knowledge-base/ta-interview-wiki" element={<TechnicalArtInterviewWikiPage />} />
             <Route path="/knowledge-base/custom-interview-wiki" element={<CustomInterviewWikiPage />} />
             <Route path="/knowledge-base/mihoyo-ta-interview" element={<MihoyoInterviewPage />} />

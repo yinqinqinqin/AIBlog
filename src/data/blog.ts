@@ -101,6 +101,7 @@ export const navItems: NavItem[] = [
   { label: "作品集", href: "/category/portfolio" },
   { label: "学习计划", href: "/category/study-plan" },
   { label: "知识库", href: "/category/knowledge-base" },
+  { label: "工具", href: "/category/tools" },
 ];
 
 export const aboutProfile: AboutProfile = {
@@ -172,7 +173,7 @@ export const categoryPages: Category[] = [
   {
     key: "tools",
     label: "工具",
-    description: "工具入口已迁移到知识库，保留该路径用于旧链接兼容。",
+    description: "角色创作、参考图库与技术美术常用换算。",
     anchor: "tools",
     href: "/category/tools",
   },

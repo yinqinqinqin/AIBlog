@@ -8,6 +8,7 @@
     "dev": "vite",
     "generate:articles": "node scripts/generate-articles.mjs",
     "prebuild": "npm run generate:articles",
+    "build:studio": "npm --prefix tools/ai-pose run build",
     "build": "tsc -b && vite build",
     "deploy:oss": "npm run build && node scripts/deploy-oss.mjs",
     "sync:articles": "node scripts/sync-articles-oss.mjs",

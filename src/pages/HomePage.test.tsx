@@ -44,6 +44,25 @@ describe("blog pages", () => {
     useThemeStore.setState({ theme: "dark" });
   });
 
+  it("opens the tools category with studio links and live conversions", () => {
+    render(
+      <MemoryRouter initialEntries={["/category/tools"]}>
+        <Routes><Route path="/category/:categoryKey" element={<CategoryPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    const tools = within(screen.getByLabelText("工具分类"));
+    expect(tools.getByRole("link", { name: "进入合成台" })).toHaveAttribute("href", "/ai-pose/index.html#/studio");
+    expect(tools.getByRole("link", { name: "姿势" })).toHaveAttribute("href", "/ai-pose/index.html#/poses");
+    fireEvent.change(tools.getByLabelText("HEX 色值"), { target: { value: "#FF0080" } });
+    expect(tools.getByText("RGB (255, 0, 128)")).toBeVisible();
+    fireEvent.change(tools.getByLabelText("贴图格式"), { target: { value: "RGBA8" } });
+    expect(tools.getByText("16 MiB")).toBeVisible();
+    fireEvent.change(tools.getByLabelText("帧率"), { target: { value: "120" } });
+    expect(tools.getByText("8.33 ms / 帧")).toBeVisible();
+    fireEvent.change(tools.getByLabelText("帧率"), { target: { value: "0" } });
+    expect(tools.getByText("请输入大于零的帧率")).toBeVisible();
+  });
+
   it("renders home page sections", async () => {
     render(
       <MemoryRouter>
@@ -63,7 +82,7 @@ describe("blog pages", () => {
 
     const nav = screen.getByRole("navigation", { name: "博客导航" });
     const navButtons = Array.from(nav.querySelectorAll("button")).map((button) => button.textContent?.trim());
-    expect(navButtons).toEqual(["首页", "学习记录", "作品集", "学习计划", "知识库"]);
+    expect(navButtons).toEqual(["首页", "学习记录", "作品集", "学习计划", "知识库", "工具"]);
 
     fireEvent.click(screen.getByRole("button", { name: "搜索文章" }));
     const searchDialog = screen.getByRole("dialog", { name: "文章搜索" });

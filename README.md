@@ -83,6 +83,34 @@ npm run sync:articles
 
 只同步文章 Markdown。适合只改正文、不改标题/摘要/标签/日期/文件名时使用。
 
+## 工具与 AI Pose
+
+博客的工具入口是 `/category/tools`，分类卡片和换算工具在 `src/components/Toolbox.tsx`。旧题库和课程链接保留原路径。
+
+角色合成台基于 [AI Pose Gallery](https://github.com/anhao/ai-pose-gallery-zh) 和本机 CharacterStudio 的定制版本，源码在 `tools/ai-pose`，静态站在 `public/ai-pose`。日常开发直接启动博客即可。修改合成台源码后，在博客根目录执行以下命令。
+
+```bash
+pnpm --dir tools/ai-pose install --frozen-lockfile
+npm run build:studio
+npm run build
+```
+
+合成台使用哈希路由，可以在 OSS 直接打开 `/ai-pose/index.html#/studio`。网页版使用允许跨域访问的生图接口，接口配置保存在当前标签页。开发环境的“本机版”入口依赖独立启动的 CharacterStudio 服务。
+
+### 同步已缓存的公共参考图
+
+在博客根目录运行下方命令，把路径替换成包含 `gallery-assets.txt` 的原项目目录。
+
+```bash
+node --env-file=.env.oss scripts/sync-pose-images.mjs /path/to/CharacterStudio
+npm run build:studio
+npm run build
+```
+
+脚本校验清单内的本地文件，跳过未缓存图片，禁止覆盖已有对象。图床路径以 `img/ai-pose/` 开头，按 `characters`、`poses`、`costumes`、`portraits` 和 `depth` 分类，各自再分 `originals` 和 `thumbnails`。同步结果写入 `tools/ai-pose/src/lib/hostedImages.json`。未同步的参考图使用上游地址。CharaDB 等外链图片保留来源链接，不进入同步清单。个人图片、生成记录和密钥均不参与同步。
+
+代码的 MIT 许可见 `tools/ai-pose/LICENSE`。图库素材适用各自来源的使用说明，详见[原项目说明](https://github.com/anhao/ai-pose-gallery-zh#readme)。
+
 ## 文章发布流程
 
 ### 1. 新建文章
