@@ -9,4 +9,4 @@ function TurntablePage() {
   return <H3Turntable image={previewUrl || undefined} address={readLocalComfyAddress() ?? 'http://127.0.0.1:8188'} />
 }
 
-export const Route = createFileRoute('/turntable')({component: TurntablePage})
+export const Route = createFileRoute('/turntable')({ staticData: { title: '多视图与旋转视频' }, component: TurntablePage })

@@ -4,6 +4,7 @@ import {
   IdCardIcon,
   KeyRoundIcon,
   PersonStandingIcon,
+  Rotate3dIcon,
   ShirtIcon,
   SparklesIcon,
   UserRoundIcon,
@@ -26,6 +27,7 @@ export const navGroups: NavGroup[] = [
     label: '工作台',
     items: [
       { title: 'AI 角色合成台', to: '/studio', icon: SparklesIcon },
+      { title: '多视图与旋转视频', to: '/turntable', icon: Rotate3dIcon },
     ],
   },
   {

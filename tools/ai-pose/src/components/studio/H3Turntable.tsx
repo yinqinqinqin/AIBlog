@@ -146,7 +146,7 @@ export function H3Turntable({image,address}: {image?:string;address:string}) {
     catch{setNotice('下载失败，请在本机 output/turntable 中查看文件。')}
   }
   return <>
-    <h1 className="text-2xl font-bold">多视图转视频</h1>
+    <h1 className="text-2xl font-bold">多视图与旋转视频</h1>
     <Section title="01 · 选择图片" desc="建议主体居中、手脚完整、背景干净。图片仅发送到当前电脑的 ComfyUI。" actions={<Button variant="outline" disabled={locked} onClick={()=>void run('check')}>检查本机模型</Button>}>
       <div className="grid content-start gap-4">
         <input type="file" className="w-full min-w-0 text-sm file:mr-2 file:rounded-xl file:bg-background file:p-3" aria-label="选择自转图片" accept="image/png,image/jpeg,image/webp" disabled={locked} onChange={e=>{const f=e.target.files?.[0];if(f){setFile(f);save({});setNotice('')}}}/>

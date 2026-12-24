@@ -19,7 +19,7 @@ export function RecipeDock() {
   const count = (isCharacterMode ? [recipe.character, recipe.costume, recipe.pose] : [recipe.portrait, recipe.costume, recipe.pose]).filter(Boolean).length + extraCount + workflowImages.length
 
   // 在合成台和设置页隐藏底部悬浮栏，避免与页面内组件重复
-  if (pathname.startsWith('/studio') || pathname.startsWith('/settings')) {
+  if (pathname.startsWith('/studio') || pathname.startsWith('/settings') || pathname.startsWith('/turntable')) {
     return null
   }
 

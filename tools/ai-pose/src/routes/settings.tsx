@@ -70,7 +70,7 @@ function LocalComfySettings() {
   }
 
   return (
-    <SettingsPanel title="本地 ComfyUI">
+    <SettingsPanel title="多视图与旋转视频 · 本地 ComfyUI">
       <div className="grid max-w-xl gap-3">
         <p className="text-muted-foreground">为本机工作流预留。这里可以保存地址和测试连接，生图仍默认使用火山方舟。</p>
         <form className="grid gap-3" onSubmit={event => { event.preventDefault(); save() }}>
@@ -98,8 +98,8 @@ function SettingsPage() {
   const local = presetBase === LOCAL_RELAY
   return <>
     <PageHeader title="浏览器配置" />
-    <FirstSetup />
-    <SettingsPanel title="火山方舟 Agent Plan">
+    <p className="text-sm text-muted-foreground">{saved ? '当前标签页已填写角色合成密钥，尚未验证。' : '角色合成需要在当前标签页填写 Agent Plan 密钥。'}多视图和 H3 视频只使用本地 ComfyUI，无需方舟密钥。</p>
+    <SettingsPanel title="角色合成 · 火山方舟 Agent Plan">
       <div className="grid gap-4">
         <p className="text-muted-foreground">Seedream 5.5 · 服务商、模型与图片参数已预设。</p>
         <div className="rounded-xl border bg-background p-4 text-sm leading-relaxed"><strong>连接方式：{local ? '本机转发' : hasLocalProxy ? '本地开发服务转发' : '站点转发'}</strong>
@@ -120,5 +120,6 @@ function SettingsPage() {
       </div>
     </SettingsPanel>
     <LocalComfySettings />
+    <FirstSetup />
   </>
 }

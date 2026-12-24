@@ -963,7 +963,9 @@ function StudioPage() {
         </div>
       </div>
 
-      {previewUrl && !isGenerating && <Button asChild variant="outline"><Link to="/turntable">用当前图片制作旋转视频</Link></Button>}
+      <Button asChild variant="outline">
+        <Link to="/turntable">{previewUrl && !isGenerating ? '用当前图片生成多视图与旋转视频' : '打开多视图与旋转视频'} · 本地 ComfyUI</Link>
+      </Button>
       {/* 生成历史记录 */}
       {history.length > 0 && (
         <Section
