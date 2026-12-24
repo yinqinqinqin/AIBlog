@@ -7,14 +7,13 @@ import {
   ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
-  ExternalLinkIcon,
   PlusIcon,
   RotateCcwIcon,
   SearchIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '@/lib/notifications'
-import { costumesQuery, isNsfwCostume, isNsfwCostumeCategory } from '@/api/gallery'
+import { costumesQuery } from '@/api/gallery'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Badge } from '@/components/ui/badge'
@@ -25,8 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { referenceImageUrl } from '@/lib/recipeImages'
-import { COSTUME_SOURCES, SHISEI_SOURCE_URLS, costumeSourceId, selectCostumeView } from '@/lib/costumeSources'
-import { CHARADB_NOTICE_URL } from '@/lib/charadb'
+import { COSTUME_SOURCES, costumeSourceId, selectCostumeView } from '@/lib/costumeSources'
 import { useStudio } from '@/store/studioStore'
 import type { CostumeItem } from '@/types/gallery'
 import { costumeName, localSearchText, t, term } from '@/i18n'
@@ -65,7 +63,7 @@ function CostumeThumbnail({ item, onOpen, picked, onToggle }: { item: CostumeIte
 
 function CostumesPage() {
   const { data: costumes } = useSuspenseQuery(costumesQuery)
-  const { recipe, toggleCostume, safeMode, requestUnlockNsfw } = useStudio()
+  const { recipe, toggleCostume } = useStudio()
 
   const [source, setSource] = useState('all')
   const [view, setView] = useState({ itemId: '', id: 'front' })
@@ -76,13 +74,12 @@ function CostumesPage() {
   const [shown, setShown] = useState(60)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
 
-  const activeCategory = safeMode && category && isNsfwCostumeCategory(category) ? '' : category
+  const activeCategory = category
 
   const baseCostumes = useMemo(
-    () => costumes.filter((x) => (source === 'all' || costumeSourceId(x) === source) && (kind === '全部' || (x.一级分类 || '现实') === kind) && (!safeMode || !isNsfwCostume(x))),
-    [costumes, safeMode, kind, source]
+    () => costumes.filter((x) => (source === 'all' || costumeSourceId(x) === source) && (kind === '全部' || (x.一级分类 || '现实') === kind)),
+    [costumes, kind, source]
   )
-  const hiddenNsfwCount = costumes.filter((x) => (source === 'all' || costumeSourceId(x) === source) && (kind === '全部' || (x.一级分类 || '现实') === kind) && isNsfwCostume(x)).length
   const activeTag = tag === 'all' || baseCostumes.some((x) => (!activeCategory || x.分类 === activeCategory) && x.标签.includes(tag)) ? tag : 'all'
 
   const categories = useMemo(
@@ -140,9 +137,6 @@ function CostumesPage() {
         </Select>
       </div>
 
-      <div className="space-y-1 text-xs text-muted-foreground">
-        {COSTUME_SOURCES.filter((entry) => (source === 'all' || source === entry.id) && (kind === '全部' || (['gia-anime', 'charadb'].includes(entry.id) ? '二次元' : '现实') === kind)).map((entry) => <p key={entry.id}><a href={entry.url} target="_blank" rel="noopener noreferrer" className="underline">{t(entry.label)}</a>{t('：')}{t(entry.notice)}</p>)}
-      </div>
       {/* 分类筛选药丸 */}
       <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:pb-0">
         <button
@@ -161,7 +155,6 @@ function CostumesPage() {
         </button>
         {categories.map((c) => {
           const cnt = baseCostumes.filter((x) => x.分类 === c).length
-          const isNsfw = isNsfwCostumeCategory(c)
           return (
             <button
               key={c}
@@ -176,25 +169,10 @@ function CostumesPage() {
                 activeCategory === c ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'
               )}
             >
-              {term(c)} ({cnt}){isNsfw ? ' · 18+' : ''}
+              {term(c)} ({cnt})
             </button>
           )
         })}
-        {safeMode && hiddenNsfwCount > 0 && (
-          <button
-            type="button"
-            onClick={() =>
-              requestUnlockNsfw(() => {
-                setCategory('')
-                setTag('all')
-                setShown(60)
-              })
-            }
-            className="shrink-0 rounded-full border border-dashed border-rose-500/40 bg-rose-500/5 px-3.5 py-1.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
-          >
-            🔒 {t('解锁 18+ 敏感服装')} ({hiddenNsfwCount})
-          </button>
-        )}
       </div>
 
       {/* 搜索与单品筛选栏 */}
@@ -326,16 +304,7 @@ function CostumesPage() {
                         <Badge variant="outline">{currentItem.id}</Badge>
                       </div>
                       <DialogTitle className="mt-2 text-base leading-snug">{costumeName(currentItem)}</DialogTitle>
-                      <p className="text-xs text-muted-foreground">{t('来源：')}{t(currentItem.来源 || 'ギア（@giaaibusi）')}</p>
-                      {currentItem.source === 'shisei' && <div className="space-y-2 text-xs text-muted-foreground">
-                        <p>{t('Shisei / wquguru · CC0 · AI 生成服装参考，并非专业复原。')}</p>
-                        <div className="flex flex-wrap gap-x-3 gap-y-2" aria-label={t('Shisei 来源与许可')}>
-                          <a className="underline" href={SHISEI_SOURCE_URLS.repository} target="_blank" rel="noopener noreferrer">{t('原仓库')}</a>
-                          <a className="underline" href={SHISEI_SOURCE_URLS.catalog} target="_blank" rel="noopener noreferrer">{t('条目目录（{id}，固定版本）', { id: currentItem.id.replace('shisei-', '') })}</a>
-                          <a className="underline" href={SHISEI_SOURCE_URLS.license} target="_blank" rel="noopener noreferrer">{t('图片许可证（CC0）')}</a>
-                        </div>
-                      </div>}
-                      {currentItem.source === 'charadb' && <a className="text-xs underline" href={CHARADB_NOTICE_URL} target="_blank" rel="noopener noreferrer">{t('图片仅作参考，禁止真人、未成年人及再分发；查看原作者条件')}</a>}
+                      <p className="text-xs text-muted-foreground">来源：{currentItem.来源 || 'ギア'}</p>
                     </DialogHeader>
 
                     {currentItem.views && <div className="flex flex-wrap gap-2" aria-label={t('服装视角')}>{currentItem.views.map((entry) => <Button key={entry.id} variant={currentItem.selectedView === entry.id ? 'default' : 'outline'} aria-pressed={currentItem.selectedView === entry.id} onClick={() => setView({ itemId: currentItem.id, id: entry.id })}>{term(entry.label)}</Button>)}</div>}
@@ -376,20 +345,12 @@ function CostumesPage() {
                       {picked ? <CheckIcon className="size-4" /> : <PlusIcon className="size-4" />}
                       {picked ? t('已在角色配方中（点击移除）') : t('加入角色配方')}
                     </Button>
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button variant="outline" size="sm" asChild>
-                        <a href={referenceImageUrl(currentItem.原图)} download={['charadb', 'gia-anime'].includes(currentItem.source || '') ? undefined : `${currentItem.id}.webp`} target={['charadb', 'gia-anime'].includes(currentItem.source || '') ? '_blank' : undefined} rel="noopener noreferrer">
-                          <DownloadIcon className="size-3.5" />
-                          {['charadb', 'gia-anime'].includes(currentItem.source || '') ? t('前往来源原图') : t('下载高清原图')}
-                        </a>
-                      </Button>
-                      <Button variant="outline" size="sm" asChild>
-                        <a href={currentItem.source === 'shisei' ? referenceImageUrl(currentItem.原图) : currentItem.来源地址 || referenceImageUrl(currentItem.原图)} target="_blank" rel="noopener noreferrer">
-                          <ExternalLinkIcon className="size-3.5" />
-                          {['charadb', 'gia-anime'].includes(currentItem.source || '') ? t('原作者站点') : t('新窗口原图')}
-                        </a>
-                      </Button>
-                    </div>
+                    {!['charadb', 'gia-anime'].includes(currentItem.source || '') && <Button variant="outline" size="sm" asChild>
+                      <a href={referenceImageUrl(currentItem.原图)} download={`${currentItem.id}.webp`}>
+                        <DownloadIcon className="size-3.5" />
+                        {t('下载高清原图')}
+                      </a>
+                    </Button>}
                   </div>
                 </div>
               </div>

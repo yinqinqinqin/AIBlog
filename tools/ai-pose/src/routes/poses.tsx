@@ -7,14 +7,13 @@ import {
   ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
-  ExternalLinkIcon,
   PlusIcon,
   RotateCcwIcon,
   SearchIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from '@/lib/notifications'
-import { ANGLES, isNsfwPose, isNsfwPoseSystem, posesQuery } from '@/api/gallery'
+import { ANGLES, posesQuery } from '@/api/gallery'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Badge } from '@/components/ui/badge'
@@ -38,7 +37,7 @@ export const Route = createFileRoute('/poses')({
 
 function PosesPage() {
   const { data } = useSuspenseQuery(posesQuery)
-  const { recipe, togglePose, safeMode, requestUnlockNsfw, poseDepthMode, setPoseDepthMode } = useStudio()
+  const { recipe, togglePose, poseDepthMode, setPoseDepthMode } = useStudio()
 
   const [line, setLine] = useState('')
   const [category, setCategory] = useState('all')
@@ -49,21 +48,8 @@ function PosesPage() {
   const [hoverAngles, setHoverAngles] = useState<Record<string, string>>({})
   const [viewer, setViewer] = useState<{ groupIndex: number; item: PoseItem } | null>(null)
 
-  const activeLine = safeMode && line && isNsfwPoseSystem(line) ? '' : line
-
-  const baseItems = useMemo(
-    () => (safeMode ? data.items.filter((x) => !isNsfwPose(x)) : data.items),
-    [data.items, safeMode]
-  )
-  const baseGroups = useMemo(
-    () => (safeMode ? data.groups.filter((g) => !isNsfwPose(g)) : data.groups),
-    [data.groups, safeMode]
-  )
-  const visibleLines = useMemo(
-    () => (safeMode ? data.lines.filter((l) => !isNsfwPoseSystem(l)) : data.lines),
-    [data.lines, safeMode]
-  )
-  const hiddenNsfwCount = data.items.length - baseItems.length
+  const activeLine = line
+  const { items: baseItems, groups: baseGroups, lines: visibleLines } = data
 
   const categories = useMemo(() => {
     const filtered = baseItems.filter((x) => !activeLine || x.体系 === activeLine)
@@ -215,7 +201,6 @@ function PosesPage() {
         </button>
         {visibleLines.map((l) => {
           const cnt = data.items.filter((x) => x.体系 === l).length
-          const isNsfw = isNsfwPoseSystem(l)
           return (
             <button
               key={l}
@@ -230,25 +215,10 @@ function PosesPage() {
                 activeLine === l ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'
               )}
             >
-              {term(l)} ({cnt}){isNsfw ? ' · 18+' : ''}
+              {term(l)} ({cnt})
             </button>
           )
         })}
-        {safeMode && hiddenNsfwCount > 0 && (
-          <button
-            type="button"
-            onClick={() =>
-              requestUnlockNsfw(() => {
-                setLine('全身单人・性感系')
-                setCategory('all')
-                setShown(60)
-              })
-            }
-            className="shrink-0 rounded-full border border-dashed border-rose-500/40 bg-rose-500/5 px-3.5 py-1.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
-          >
-            🔒 {t('解锁 18+ 性感/双人系')} ({hiddenNsfwCount})
-          </button>
-        )}
       </div>
 
       {/* 搜索与筛选面板 */}
@@ -595,12 +565,6 @@ function PosesPage() {
                         <a href={referenceImageUrl(activeImgPath)} download={`${it.id}${poseDepthMode ? '_depth.webp' : '.png'}`}>
                           <DownloadIcon className="size-3.5" />
                           {poseDepthMode ? t('下载深度图') : t('下载 PNG')}
-                        </a>
-                      </Button>
-                      <Button variant="outline" size="sm" asChild>
-                        <a href={referenceImageUrl(activeImgPath)} target="_blank" rel="noopener noreferrer">
-                          <ExternalLinkIcon className="size-3.5" />
-                          {t('新窗口原图')}
                         </a>
                       </Button>
                     </div>

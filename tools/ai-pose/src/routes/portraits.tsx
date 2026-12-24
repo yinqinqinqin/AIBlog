@@ -8,7 +8,6 @@ import {
   ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
-  ExternalLinkIcon,
   FlameIcon,
   PlusIcon,
   RotateCcwIcon,
@@ -247,11 +246,6 @@ function PortraitsPage() {
                       {term(item.发长)}
                     </span>
                   </div>
-                  {item.热门 && (
-                    <span className="absolute right-2 bottom-2 rounded-md bg-orange-500/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                      🔥 Top10
-                    </span>
-                  )}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -322,7 +316,6 @@ function PortraitsPage() {
                       <div className="flex items-center gap-2">
                         <Badge>{term(currentItem.分区)}</Badge>
                         <Badge variant="outline">{term(currentItem.发长)}</Badge>
-                        {currentItem.热门 && <Badge variant="secondary">🔥 Top10</Badge>}
                       </div>
                       <DialogTitle className="mt-2 text-base leading-snug">{portraitTitle(currentItem)}</DialogTitle>
                     </DialogHeader>
@@ -363,12 +356,6 @@ function PortraitsPage() {
                         <a href={referenceImageUrl(currentItem.原图)} download={`${currentItem.id}.webp`}>
                           <DownloadIcon className="size-3.5" />
                           {t('下载高清原图')}
-                        </a>
-                      </Button>
-                      <Button variant="outline" size="sm" asChild>
-                        <a href={referenceImageUrl(currentItem.原图)} target="_blank" rel="noopener noreferrer">
-                          <ExternalLinkIcon className="size-3.5" />
-                          {t('新窗口原图')}
                         </a>
                       </Button>
                     </div>

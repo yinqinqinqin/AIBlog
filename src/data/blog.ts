@@ -173,7 +173,7 @@ export const categoryPages: Category[] = [
   {
     key: "tools",
     label: "工具",
-    description: "角色创作、参考图库与技术美术常用换算。",
+    description: "角色创作与技术美术常用换算。",
     anchor: "tools",
     href: "/category/tools",
   },

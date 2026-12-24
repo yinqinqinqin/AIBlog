@@ -1,12 +1,29 @@
 import type { ApiConfig } from '@/types/gallery'
-import { PROVIDER_META, DEFAULT_COMFY_PRESET, COMFYUI_WORKFLOW_TEMPLATES, DEFAULT_PIXAI_PARAMS, PIXAI_MODEL, PIXAI_MODELS } from '@/services/aiShared'
+import { DEFAULT_DOUBAO_MODEL } from '@/lib/seedream'
+import { PROVIDER_META, DEFAULT_COMFY_PRESET, COMFYUI_WORKFLOW_TEMPLATES, DEFAULT_PIXAI_PARAMS, PIXAI_MODEL, PIXAI_MODELS, isLocalDevHost } from '@/services/aiShared'
 
 const COMFY_CONFIG_VERSION = 3
+export const hasLocalProxy = isLocalDevHost() && ['5173', '4173'].includes(window.location.port)
+
+export const LOCAL_RELAY = 'http://127.0.0.1:8787'
+// Only the site maintainer can change the destination; never send an old key to a new host.
+const publicRelay = String(import.meta.env.VITE_AGENT_PLAN_RELAY || '').trim().replace(/\/+$/, '')
+if (publicRelay) {
+  const u = new URL(publicRelay)
+  if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash || u.origin === 'https://ark.cn-beijing.volces.com') throw new Error('VITE_AGENT_PLAN_RELAY 应为自有 HTTPS 转发地址，不是方舟直连地址')
+}
+export const presetBase = hasLocalProxy ? PROVIDER_META.doubao.defaultBaseUrl : publicRelay || LOCAL_RELAY
+export function canProxyDoubao(baseUrl: string) {
+  if (!hasLocalProxy) return false
+  const base = PROVIDER_META.doubao.defaultBaseUrl
+  const url = baseUrl.trim().replace(/\/+$/, '')
+  return !url || [base, base + '/images/generations'].includes(url)
+}
 
 export const DEFAULT_API_CONFIG: ApiConfig = {
   activeProvider: 'doubao',
   imagePassMode: 'base64',
-  useProxy: false,
+  useProxy: hasLocalProxy,
   stylePreset: 'realistic',
   sendStitchedSheet: false,
   providers: {
@@ -30,10 +47,10 @@ export const DEFAULT_API_CONFIG: ApiConfig = {
       customModel: '',
     },
     doubao: {
-      baseUrl: PROVIDER_META.doubao.defaultBaseUrl,
+      baseUrl: presetBase,
       apiKey: '',
-      model: PROVIDER_META.doubao.models[0].value,
-      customModel: '',
+      model: 'custom',
+      customModel: DEFAULT_DOUBAO_MODEL,
     },
     comfyui: {
       baseUrl: PROVIDER_META.comfyui.defaultBaseUrl,
@@ -113,26 +130,35 @@ export function mergeStoredConfig(raw: unknown): ApiConfig {
     { ...DEFAULT_API_CONFIG.providers.comfyui, ...obj.providers?.comfyui },
     { ...DEFAULT_API_CONFIG.comfyuiParams, configVersion: 1, ...obj.comfyuiParams }
   )
-  const activeProvider = obj.activeProvider ?? DEFAULT_API_CONFIG.activeProvider
+  const previous = obj.providers?.doubao
+  const doubao = {
+    ...DEFAULT_API_CONFIG.providers.doubao,
+    apiKey: previous?.baseUrl?.replace(/\/+$/, '') === presetBase && typeof previous?.apiKey === 'string' ? previous.apiKey : '',
+    // 本站只保留火山方舟 Agent Plan 的默认模型（Seedream 5.5）
+    model: 'custom' as const,
+    customModel: DEFAULT_DOUBAO_MODEL,
+  }
   return {
     ...DEFAULT_API_CONFIG,
     ...obj,
-    activeProvider,
-    useProxy: false,
+    // 其他服务商配置入口已移除，旧存储也统一回退到火山方舟
+    activeProvider: 'doubao',
+    imagePassMode: 'base64',
+    sendStitchedSheet: false,
+    useProxy: canProxyDoubao(doubao.baseUrl),
     providers: {
       gemini: { ...DEFAULT_API_CONFIG.providers.gemini, ...obj.providers?.gemini },
       gpt: { ...DEFAULT_API_CONFIG.providers.gpt, ...obj.providers?.gpt },
       qwen: { ...DEFAULT_API_CONFIG.providers.qwen, ...obj.providers?.qwen },
-      doubao: { ...DEFAULT_API_CONFIG.providers.doubao, ...obj.providers?.doubao },
+      doubao,
       pixai: { ...DEFAULT_API_CONFIG.providers.pixai, ...obj.providers?.pixai, model: PIXAI_MODELS.some((entry) => entry.value === obj.providers?.pixai?.model) ? obj.providers!.pixai.model : PIXAI_MODEL, customModel: '' },
       comfyui: comfy.provider,
     },
     gptParams: { ...DEFAULT_API_CONFIG.gptParams, ...obj.gptParams },
     geminiParams: { ...DEFAULT_API_CONFIG.geminiParams, ...obj.geminiParams },
     qwenParams: { ...DEFAULT_API_CONFIG.qwenParams, ...obj.qwenParams },
-    doubaoParams: { ...DEFAULT_API_CONFIG.doubaoParams, ...obj.doubaoParams },
+    doubaoParams: { ...DEFAULT_API_CONFIG.doubaoParams },
     pixaiParams: { ...DEFAULT_PIXAI_PARAMS, ...obj.pixaiParams, mode: obj.providers?.pixai?.model !== '2050048243034896798' && ['default', 'pro', 'ultra'].includes(obj.pixaiParams?.mode || '') ? obj.pixaiParams!.mode : 'default' },
     comfyuiParams: comfy.params,
   }
 }
-

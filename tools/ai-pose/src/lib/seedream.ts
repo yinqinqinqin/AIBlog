@@ -1,3 +1,4 @@
+export const DEFAULT_DOUBAO_MODEL = 'doubao-seedream-5.5'
 export const SEEDREAM55 = 'doubao-seedream-5-5-261028'
 
 export function normalizeSeedream(model: string) {

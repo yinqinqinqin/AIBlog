@@ -3,7 +3,6 @@ import { createHashHistory, createRouter, RouterProvider } from '@tanstack/react
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ThemeProvider } from '@/components/theme/ThemeProvider'
-import { initI18n } from '@/i18n'
 import { StudioProvider } from '@/store/studioStore'
 import { routeTree } from './routeTree.gen'
 import './index.css'
@@ -37,8 +36,8 @@ declare module '@tanstack/react-router' {
   }
 }
 
-// 默认中文无需等待；选择了英文 / 泰文时先加载对应文案再渲染
-void initI18n().finally(() => createRoot(document.getElementById('root')!).render(
+document.documentElement.lang = 'zh-CN'
+createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
@@ -48,4 +47,4 @@ void initI18n().finally(() => createRoot(document.getElementById('root')!).rende
       </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>
-))
+)

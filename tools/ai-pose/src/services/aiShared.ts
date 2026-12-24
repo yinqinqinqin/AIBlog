@@ -103,7 +103,7 @@ export const PROVIDER_META: Record<
     id: 'doubao',
     name: '字节火山方舟 Doubao',
     shortName: 'Doubao',
-    defaultBaseUrl: 'https://ark.cn-beijing.volces.com',
+    defaultBaseUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3',
     docUrl: 'https://www.volcengine.com/docs/82379/1541523',
     models: [
       { value: 'doubao-seedream-5-5-261028', label: 'doubao-seedream-5-5-261028' },
@@ -200,12 +200,12 @@ export function effectiveRecipe(recipe: RecipeState): RecipeState {
   return { ...recipe, character: null }
 }
 
-export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic', workflowImages: ExtraReferenceImage[] = []): string {
+export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic', workflowImages: ExtraReferenceImage[] = [], referenceOnly = false): string {
   const active = effectiveRecipe(recipe)
   const styleInfo = STYLE_PRESETS[stylePreset] ?? STYLE_PRESETS.realistic
   const isPhoto = PHOTO_STYLES.has(stylePreset)
   const hasCharacterSheet = Boolean(active.character) || workflowImages.some((image) => image.role === 'character_sheet')
-  const faceless = !active.portrait && !hasCharacterSheet && Boolean(active.costume && active.pose)
+  const faceless = !referenceOnly && !active.portrait && !hasCharacterSheet && Boolean(active.costume && active.pose)
   const clauses: string[] = []
   let idx = 1
   let characterIdx = 0
@@ -219,7 +219,10 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
   if (active.character) {
     characterIdx = idx
     const charName = active.character.source === 'upload' ? '' : `（${active.character.姓名} · ${active.character.标题}）`
-    if (active.costume) {
+    const localOutfit = active.costume ? '服装跟随所选服装参考图。' : '服装和配饰沿用这张角色卡。'
+    if (referenceOnly) {
+      clauses.push(`• 人物：图${idx}是同一位角色的设定卡${charName}。保持脸型、五官、发型、肤色及身形一致。${localOutfit}只参考人物本身，不照搬参考图的版面。`)
+    } else if (active.costume) {
       clauses.push(
         `• 角色设定卡：图${idx}是一张同一位角色的设定参考卡${charName}（包含多视角三视图与细节，不是多个人物）。请严格保持该角色的脸型、五官、发型、发色、肤色与身材比例一致；服装改穿下方服装参考图中的整套穿搭；不要复制角色卡的网格排版、边框或文字标签，仅生成单张完整成图。`
       )
@@ -236,8 +239,8 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
       active.portrait.发型名称 && active.portrait.发型名称 !== '标准基础款'
         ? active.portrait.标题
         : active.portrait.发长
-    const skin = '人物的肤色必须与图一人物一致，所有裸露皮肤（包括服装镂空处露出的皮肤）必须与脸部肤色统一，统一后的肤色与质感按风格要求呈现。'
-    const outfit = active.costume ? '' : '保留图1人物原有可见服装与配饰，不复制姿势参考图的服装或白模外观。'
+    const skin = `人物的肤色必须与图${idx}人物一致，所有裸露皮肤（包括服装镂空处露出的皮肤）必须与脸部肤色统一，统一后的肤色与质感按风格要求呈现。`
+    const outfit = active.costume ? '' : `保留图${idx}人物原有可见服装与配饰，不复制姿势参考图的服装或白模外观。`
     clauses.push(
       active.portrait.source === 'upload'
         ? `• 人物：图${idx}中的人物，保持其脸型、五官、发型和发色一致。${skin}${outfit}`
@@ -260,13 +263,15 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
       : characterIdx
         ? `，穿着图${characterIdx}角色设定卡中的完整服装与配饰`
         : ''
-    const body = isPhoto
+    const body = isPhoto && !referenceOnly
       ? `最终画面中的人物是真人，皮肤真实自然${wear}`
       : `人物的肤色与质感按风格要求呈现${wear}`
     clauses.push(
-      active.pose.source === 'upload'
-        ? `• 姿势：按照图${idx}中的人物动作和镜头角度摆姿势；仅参考姿势与构图，不复制图${idx}人物的外观与服装，${body}。`
-        : `• 姿势：按照图${idx}中人体模型的动作和镜头角度摆姿势（${active.pose.姿势名称}，${active.pose.角度}）；图${idx}只是动作示意，${body}。`
+      referenceOnly
+        ? `• 姿势：仅采用图${idx}的肢体动作，不复制其人物外观、服装、机位或背景。${body}。`
+        : active.pose.source === 'upload'
+          ? `• 姿势：按照图${idx}中的人物动作和镜头角度摆姿势；仅参考姿势与构图，不复制图${idx}人物的外观与服装，${body}。`
+          : `• 姿势：按照图${idx}中人体模型的动作和镜头角度摆姿势（${active.pose.姿势名称}，${active.pose.角度}）；图${idx}只是动作示意，${body}。`
     )
     idx++
   }
@@ -285,13 +290,14 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
   }
 
   if (clauses.length === 0) {
-    return '请先选择角色卡或人像/服装/姿势，或上传附加参考图。'
+    return referenceOnly ? '' : '请先选择角色卡或人像/服装/姿势，或上传附加参考图。'
   }
 
   const lines = [
-    `请根据${hasCharacterSheet ? '提供的角色设定参考' : `提供的 ${idx - 1} 张参考图`}，生成一张完整的${faceless ? '人物穿搭展示图' : isPhoto ? '真实人物照片' : '人物图像'}：`,
+    `请根据${hasCharacterSheet ? '提供的角色设定参考' : `提供的 ${idx - 1} 张参考图`}，生成一张完整的${faceless ? '人物穿搭展示图' : isPhoto && !referenceOnly ? '真实人物照片' : '人物图像'}：`,
     ...clauses,
   ]
+  if (referenceOnly) return lines.join('\n')
   if (styleInfo.prompt) {
     lines.push(`• 风格：${styleInfo.prompt} ${faceless ? '人物比例协调，手部自然，脸部无五官，光影统一。' : '人物比例协调，手部与五官自然，光影统一。'}`)
   }
@@ -299,6 +305,22 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
   return lines.join('\n')
 }
 
+
+export function studioTemplatePresetText(recipe: RecipeState, preset: string, workflowImages: ExtraReferenceImage[], language: string) {
+  const zh = language === 'zh'
+  const active = effectiveRecipe(recipe)
+  const lines = buildRecipePrompt(recipe, preset, workflowImages, true).split('\n')
+  const field = (label: string) => lines.find(line => line.startsWith(`• ${label}：`))?.slice(label.length + 3)
+  const style = Object.hasOwn(STYLE_PRESETS, preset) ? STYLE_PRESETS[preset] : STYLE_PRESETS.realistic
+  return {
+    subject: field('人物') ?? field('角色设定参考') ?? (zh ? '未选择人物参考图，不额外指定人物。' : 'No subject reference selected; leave the subject unspecified.'),
+    clothing: field('服装') ?? (active.character || active.portrait
+      ? (zh ? '沿用人物参考图中的服装和配饰。' : 'Keep the outfit and accessories from the subject reference.')
+      : (zh ? '未选择服装参考图，不额外指定服装。' : 'No clothing reference selected; leave clothing unspecified.')),
+    pose: field('姿势') ?? (zh ? '未选择姿势参考图，不额外指定动作。' : 'No pose reference selected; leave the pose unspecified.'),
+    style: style.prompt || (zh ? '不加画风预设，沿用参考图的风格。' : 'No style preset; follow the style of the references.'),
+  }
+}
 
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {

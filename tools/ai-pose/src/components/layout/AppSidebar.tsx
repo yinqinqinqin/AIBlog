@@ -1,6 +1,5 @@
 import { Link, useLocation } from '@tanstack/react-router'
-import { ExternalLinkIcon, LayersIcon, SparklesIcon } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { LayersIcon, SparklesIcon } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -29,14 +28,11 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link to="/">
+              <Link to="/studio">
                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <LayersIcon className="size-4" />
                 </div>
-                <div className="grid flex-1 text-left leading-tight">
-                  <span className="truncate text-sm font-semibold">POSE &amp; CHARACTER</span>
-                  <span className="truncate text-xs text-muted-foreground">{t('AI 角色三合一参考台')}</span>
-                </div>
+                <span className="truncate text-sm font-semibold">AI 角色参考库</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -54,16 +50,6 @@ export function AppSidebar() {
                     <Link to={item.to}>
                       <item.icon />
                       <span className="flex-1 truncate">{t(item.title)}</span>
-                      {item.isNew && (
-                        <span className="shrink-0 rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] leading-none font-bold tracking-wide text-white uppercase">
-                          NEW
-                        </span>
-                      )}
-                      {item.badge && (
-                        <Badge variant="secondary" className="ml-auto h-5 px-1.5 text-[10px] font-medium">
-                          {item.badge}
-                        </Badge>
-                      )}
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -88,19 +74,6 @@ export function AppSidebar() {
                   </span>
                 </div>
               </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="sm" asChild tooltip={t('访问 GitHub 仓库')}>
-              <a
-                href="https://github.com/anhao/ai-pose-gallery-zh"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs text-muted-foreground"
-              >
-                <ExternalLinkIcon className="size-3.5" />
-                <span>GitHub · @anhao_ai</span>
-              </a>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

@@ -1168,7 +1168,7 @@ export async function generateCharacterImage(params: {
     const db = config.doubaoParams
     let endpoint = baseUrl
     if (!endpoint.endsWith('/images/generations')) {
-      if (endpoint.endsWith('/api/v3') || endpoint.endsWith('/v1')) {
+      if (endpoint.endsWith('/api/plan/v3') || endpoint.endsWith('/api/v3') || endpoint.endsWith('/v1')) {
         endpoint = `${endpoint}/images/generations`
       } else {
         endpoint = `${endpoint}/api/v3/images/generations`

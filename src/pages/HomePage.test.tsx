@@ -52,7 +52,8 @@ describe("blog pages", () => {
     );
     const tools = within(screen.getByLabelText("工具分类"));
     expect(tools.getByRole("link", { name: "进入合成台" })).toHaveAttribute("href", "/ai-pose/index.html#/studio");
-    expect(tools.getByRole("link", { name: "姿势" })).toHaveAttribute("href", "/ai-pose/index.html#/poses");
+    expect(tools.getByRole("link", { name: "提示词库" })).toHaveAttribute("href", "/ai-pose/index.html#/collection");
+    expect(tools.queryByRole("heading", { name: "参考图库" })).not.toBeInTheDocument();
     fireEvent.change(tools.getByLabelText("HEX 色值"), { target: { value: "#FF0080" } });
     expect(tools.getByText("RGB (255, 0, 128)")).toBeVisible();
     fireEvent.change(tools.getByLabelText("贴图格式"), { target: { value: "RGBA8" } });

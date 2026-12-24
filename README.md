@@ -95,7 +95,9 @@ npm run build:studio
 npm run build
 ```
 
-合成台使用哈希路由，可以在 OSS 直接打开 `/ai-pose/index.html#/studio`。网页版使用允许跨域访问的生图接口，接口配置保存在当前标签页。开发环境的“本机版”入口依赖独立启动的 CharacterStudio 服务。
+合成台使用哈希路由，可以在 OSS 直接打开 `/ai-pose/index.html#/studio`。在 `/ai-pose/index.html#/settings` 中填写自己的 API Key，配置仅保存在当前标签页。开发环境的“本机版”入口依赖独立启动的 CharacterStudio 服务。
+
+浏览器版固定为火山方舟 Agent Plan + Seedream 5.5；只需填写订阅专属密钥。OSS 静态版默认使用当前电脑的本机转发；本地博客开发/预览在默认端口下使用同源转发。见 [浏览器配置与参考图片保存说明](tools/ai-pose/README.md)，其中也说明了换电脑和共用 HTTPS 转发的区别。
 
 ### 同步已缓存的公共参考图
 

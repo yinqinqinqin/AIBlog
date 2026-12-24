@@ -6,21 +6,20 @@ import { charactersQuery, costumesQuery, portraitsQuery, posesQuery } from '@/ap
 import { poseThumbPath, referenceImageUrl } from '@/lib/recipeImages'
 import { workflowIdentity } from '@/lib/comfyWorkflowParameters'
 import { Button } from '@/components/ui/button'
-import { buildRecipePrompt } from '@/services/aiShared'
 import { useStudio } from '@/store/studioStore'
 import { characterName, characterTitle, costumeName, portraitStyle, portraitTitle, poseName, t } from '@/i18n'
 
 export function RecipeDock() {
   const { pathname } = useLocation()
-  const { recipe, apiConfig, isGenerating, setCharacter, setPortrait, setCostume, setPose, toggleRecipePoseDepth, clearRecipe, randomizeRecipe } = useStudio()
+  const { recipe, apiConfig, currentPrompt, isGenerating, setCharacter, setPortrait, setCostume, setPose, toggleRecipePoseDepth, clearRecipe, randomizeRecipe } = useStudio()
   const qc = useQueryClient()
   const isCharacterMode = recipe.mode === 'character'
   const extraCount = (recipe.extraImages || []).length
   const workflowImages = apiConfig.activeProvider === 'comfyui' && recipe.workflowImagesIdentity === workflowIdentity(apiConfig.comfyuiParams.workflowJson) ? Object.values(recipe.workflowImages || {}) : []
   const count = (isCharacterMode ? [recipe.character, recipe.costume, recipe.pose] : [recipe.portrait, recipe.costume, recipe.pose]).filter(Boolean).length + extraCount + workflowImages.length
 
-  // 在合成台、设置页、指南页隐藏底部悬浮栏，避免与页面内组件重复
-  if (pathname.startsWith('/studio') || pathname.startsWith('/settings') || pathname.startsWith('/guide')) {
+  // 在合成台和设置页隐藏底部悬浮栏，避免与页面内组件重复
+  if (pathname.startsWith('/studio') || pathname.startsWith('/settings')) {
     return null
   }
 
@@ -48,8 +47,7 @@ export function RecipeDock() {
   }
 
   const handleCopyPrompt = async () => {
-    const text = buildRecipePrompt(recipe, apiConfig.stylePreset, workflowImages)
-    await navigator.clipboard.writeText(text)
+    await navigator.clipboard.writeText(currentPrompt)
     toast.success(t('已复制提示词'))
   }
 

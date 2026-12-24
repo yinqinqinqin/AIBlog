@@ -1,11 +1,8 @@
 import { useState } from "react";
-import { ArrowUpRight, Gauge, Images, Layers3, Pipette, Sparkles } from "lucide-react";
+import { ArrowUpRight, Gauge, Layers3, Pipette, Sparkles } from "lucide-react";
 import "./Toolbox.css";
 
 const studio = "/ai-pose/index.html#/";
-const gallery = [
-  ["角色", "characters"], ["姿势", "poses"], ["服装", "costumes"], ["人像", "portraits"],
-];
 const formats = { RGBA8: 32, BC7: 8, BC1: 4 };
 
 function GroupTitle({ index, title }: { index: string; title: string }) {
@@ -93,19 +90,8 @@ export default function Toolbox() {
             <p>组合角色、姿势与服装，生成角色图。</p>
             <div className="tool-actions">
               <a className="tool-open" href={studio + "studio"}>进入合成台 <ArrowUpRight /></a>
+              <a href={studio + "collection"}>提示词库</a>
               {import.meta.env.DEV && <a href="http://127.0.0.1:57155/studio">本机版</a>}
-            </div>
-          </article>
-          <article className="tool-panel tool-feature tool-gallery">
-            <div className="tool-art tool-photos" aria-hidden="true">
-              {["f05f855023c", "f009cba9893", "f08cf714921"].map(id =>
-                <img key={id} alt="" src={"https://oss.an-hao.top/img/ai-pose/portraits/thumbnails/" + id + ".webp"} />)}
-            </div>
-            <h3><Images />参考图库</h3>
-            <p>浏览参考图，选入合成台。</p>
-            <div className="tool-actions">
-              <a className="tool-open" href={studio}>全部 <ArrowUpRight /></a>
-              {gallery.map(([label, path]) => <a key={path} href={studio + path}>{label}</a>)}
             </div>
           </article>
         </div>

@@ -8,7 +8,6 @@ import {
   CopyIcon,
   DicesIcon,
   DownloadIcon,
-  ExternalLinkIcon,
   PlusIcon,
   RotateCcwIcon,
   SearchIcon,
@@ -123,9 +122,6 @@ function CharactersPage() {
         title={t('原创角色卡')}
         actions={
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] leading-none font-bold tracking-wide text-white uppercase">
-              NEW
-            </span>
             <Badge variant="secondary" className="gap-1 font-medium">
               <SparklesIcon className="size-3 text-primary" />
               {t('三视图 + 服装拆解 · {n} 张', { n: characters.length })}
@@ -435,12 +431,6 @@ function CharactersPage() {
                         <a href={referenceImageUrl(currentItem.原图)} download={`${currentItem.id}_${currentItem.姓名}.webp`}>
                           <DownloadIcon className="size-3.5 shrink-0" />
                           <span className="truncate">{t('下载高清原图')}</span>
-                        </a>
-                      </Button>
-                      <Button variant="outline" size="sm" className="min-w-[135px] flex-1" asChild>
-                        <a href={referenceImageUrl(currentItem.原图)} target="_blank" rel="noopener noreferrer">
-                          <ExternalLinkIcon className="size-3.5 shrink-0" />
-                          <span className="truncate">{t('新窗口原图')}</span>
                         </a>
                       </Button>
                     </div>
