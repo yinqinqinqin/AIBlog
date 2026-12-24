@@ -9,17 +9,16 @@ import {
   DownloadIcon,
   PlusIcon,
   RotateCcwIcon,
-  SearchIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '@/lib/notifications'
 import { costumesQuery } from '@/api/gallery'
 import { EmptyState } from '@/components/common/EmptyState'
+import { GalleryAutoLoad } from '@/components/common/GalleryAutoLoad'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
@@ -27,7 +26,7 @@ import { referenceImageUrl } from '@/lib/recipeImages'
 import { COSTUME_SOURCES, costumeSourceId, selectCostumeView } from '@/lib/costumeSources'
 import { useStudio } from '@/store/studioStore'
 import type { CostumeItem } from '@/types/gallery'
-import { costumeName, localSearchText, t, term } from '@/i18n'
+import { costumeName, t, term } from '@/i18n'
 
 export const Route = createFileRoute('/costumes')({
   staticData: { title: '服装穿搭库' },
@@ -70,7 +69,6 @@ function CostumesPage() {
   const [category, setCategory] = useState('')
   const [kind, setKind] = useState('全部')
   const [tag, setTag] = useState('all')
-  const [query, setQuery] = useState('')
   const [shown, setShown] = useState(60)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
 
@@ -92,16 +90,13 @@ function CostumesPage() {
     return [...new Set(subset.flatMap((x) => x.标签 || []))]
   }, [baseCostumes, activeCategory])
 
-  const q = query.trim().toLowerCase()
-
   const filtered = useMemo(() => {
     return baseCostumes.filter((item) => {
       if (activeCategory && item.分类 !== activeCategory) return false
       if (activeTag !== 'all' && !(item.标签 || []).includes(activeTag)) return false
-      if (q && !`${item.检索} ${localSearchText([costumeName(item), item.分类, ...(item.标签 || [])])}`.toLowerCase().includes(q)) return false
       return true
     })
-  }, [baseCostumes, activeCategory, activeTag, q])
+  }, [baseCostumes, activeCategory, activeTag])
 
   const viewedItem = viewerIndex !== null ? filtered[viewerIndex] : null
   const currentItem = viewedItem ? selectCostumeView(viewedItem, view.itemId === viewedItem.id ? view.id : 'front') : null
@@ -175,21 +170,8 @@ function CostumesPage() {
         })}
       </div>
 
-      {/* 搜索与单品筛选栏 */}
-      <div className="grid gap-3 rounded-[22px] bg-muted p-4 @xl/main:grid-cols-2 @3xl/main:grid-cols-[minmax(0,1fr)_220px_auto]">
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              setShown(60)
-            }}
-            placeholder={t('搜索服装款式、颜色、材质、英文词条 (如 denim, lace, 针织, 迷你裙)…')}
-            className="bg-background pl-9"
-          />
-        </div>
-
+      {/* 单品与颜色标签筛选 */}
+      <div className="grid items-start gap-3 rounded-[22px] bg-muted p-4 @lg/main:grid-cols-[220px_auto] @lg/main:justify-start">
         <Select
           value={activeTag}
           onValueChange={(v) => {
@@ -217,7 +199,6 @@ function CostumesPage() {
           onClick={() => {
             setCategory('')
             setTag('all')
-            setQuery('')
             setKind('全部')
             setSource('all')
             setShown(60)
@@ -229,7 +210,7 @@ function CostumesPage() {
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState title={t('没有找到匹配的服装穿搭')} description={t('试试更换搜索词或切换分类')} />
+        <EmptyState title={t('没有找到匹配的服装穿搭')} description="试试切换分类、标签或重置筛选条件" />
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {filtered.slice(0, shown).map((item, idx) => {
@@ -261,13 +242,7 @@ function CostumesPage() {
         </div>
       )}
 
-      {shown < filtered.length && (
-        <div className="flex justify-center pt-2">
-          <Button variant="outline" onClick={() => setShown((s) => s + 60)}>
-            {t('加载更多（剩余 {n} 套）', { n: filtered.length - shown })}
-          </Button>
-        </div>
-      )}
+      <GalleryAutoLoad shown={shown} total={filtered.length} onChange={setShown} />
 
       {/* 服装详情弹窗 */}
       <Dialog open={viewerIndex !== null} onOpenChange={(o) => !o && setViewerIndex(null)}>

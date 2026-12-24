@@ -9,24 +9,23 @@ import {
   DownloadIcon,
   PlusIcon,
   RotateCcwIcon,
-  SearchIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from '@/lib/notifications'
 import { ANGLES, posesQuery } from '@/api/gallery'
 import { EmptyState } from '@/components/common/EmptyState'
+import { GalleryAutoLoad } from '@/components/common/GalleryAutoLoad'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { poseImagePath, poseThumbPath, referenceImageUrl } from '@/lib/recipeImages'
 import { cn } from '@/lib/utils'
 import { useStudio } from '@/store/studioStore'
 import type { PoseGroup, PoseItem } from '@/types/gallery'
-import { localSearchText, poseName, t, term } from '@/i18n'
+import { poseName, t, term } from '@/i18n'
 
 export const Route = createFileRoute('/poses')({
   staticData: { title: '动作姿势库' },
@@ -43,7 +42,6 @@ function PosesPage() {
   const [category, setCategory] = useState('all')
   const [angle, setAngle] = useState('')
   const [viewMode, setViewMode] = useState<'group' | 'single'>('group')
-  const [query, setQuery] = useState('')
   const [shown, setShown] = useState(60)
   const [hoverAngles, setHoverAngles] = useState<Record<string, string>>({})
   const [viewer, setViewer] = useState<{ groupIndex: number; item: PoseItem } | null>(null)
@@ -56,35 +54,27 @@ function PosesPage() {
     return [...new Set(filtered.map((x) => x.分类).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN'))
   }, [baseItems, activeLine])
 
-  const q = query.trim().toLowerCase()
-
   const filteredGroups = useMemo(() => {
     return baseGroups.filter((g) => {
       if (activeLine && g.system !== activeLine) return false
       if (category !== 'all' && g.category !== category) return false
-      return g.items.some((it) => {
-        if (angle && it.角度 !== angle) return false
-        if (q && !`${it.姿势名称} ${it.id} ${it.分类} ${it.姿势编号} ${it.体系} ${localSearchText([poseName(it), it.分类, it.体系])}`.toLowerCase().includes(q)) return false
-        return true
-      })
+      return !angle || g.items.some((it) => it.角度 === angle)
     })
-  }, [baseGroups, activeLine, category, angle, q])
+  }, [baseGroups, activeLine, category, angle])
 
   const filteredSingles = useMemo(() => {
     return baseItems.filter((it) => {
       if (activeLine && it.体系 !== activeLine) return false
       if (category !== 'all' && it.分类 !== category) return false
       if (angle && it.角度 !== angle) return false
-      if (q && !`${it.姿势名称} ${it.id} ${it.分类} ${it.姿势编号} ${it.体系} ${localSearchText([poseName(it), it.分类, it.体系])}`.toLowerCase().includes(q)) return false
       return true
     })
-  }, [baseItems, activeLine, category, angle, q])
+  }, [baseItems, activeLine, category, angle])
 
   const resetFilters = () => {
     setLine('')
     setCategory('all')
     setAngle('')
-    setQuery('')
     setShown(60)
   }
 
@@ -221,21 +211,8 @@ function PosesPage() {
         })}
       </div>
 
-      {/* 搜索与筛选面板 */}
-      <div className="grid gap-3 rounded-[22px] bg-muted p-4 @xl/main:grid-cols-2 @4xl/main:grid-cols-[minmax(0,1fr)_200px_minmax(0,auto)_auto]">
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              setShown(60)
-            }}
-            placeholder={t('搜索姿势名称、编号 (如 P001)、分类或 ID…')}
-            className="bg-background pl-9"
-          />
-        </div>
-
+      {/* 动作分类与视角筛选 */}
+      <div className="grid items-start gap-3 rounded-[22px] bg-muted p-4 @3xl/main:grid-cols-[200px_minmax(0,auto)_auto] @3xl/main:justify-start">
         <Select
           value={category}
           onValueChange={(v) => {
@@ -283,7 +260,7 @@ function PosesPage() {
 
       {/* 列表区 */}
       {totalCount === 0 ? (
-        <EmptyState title={t('没有找到匹配的姿势')} description={t('试试更换搜索词或重置筛选条件')} />
+        <EmptyState title={t('没有找到匹配的姿势')} description="试试切换分类、视角或重置筛选条件" />
       ) : viewMode === 'group' ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {filteredGroups.slice(0, shown).map((group, gIdx) => {
@@ -421,13 +398,7 @@ function PosesPage() {
         </div>
       )}
 
-      {shown < totalCount && (
-        <div className="flex justify-center pt-2">
-          <Button variant="outline" onClick={() => setShown((s) => s + 60)}>
-            {t('加载更多（剩余 {n} {unit}）', { n: totalCount - shown, unit: viewMode === 'group' ? t('组') : t('张') })}
-          </Button>
-        </div>
-      )}
+      <GalleryAutoLoad shown={shown} total={totalCount} onChange={setShown} />
 
       {/* 高清大图预览弹窗 */}
       <Dialog open={Boolean(viewer)} onOpenChange={(o) => !o && setViewer(null)}>

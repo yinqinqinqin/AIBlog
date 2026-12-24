@@ -8,25 +8,23 @@ import {
   ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
-  FlameIcon,
   PlusIcon,
   RotateCcwIcon,
-  SearchIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from '@/lib/notifications'
 import { portraitsQuery } from '@/api/gallery'
 import { EmptyState } from '@/components/common/EmptyState'
+import { GalleryAutoLoad } from '@/components/common/GalleryAutoLoad'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { useStudio } from '@/store/studioStore'
-import { localSearchText, portraitStyle, portraitTitle, t, term } from '@/i18n'
+import { portraitStyle, portraitTitle, t, term } from '@/i18n'
 
 export const Route = createFileRoute('/portraits')({
   staticData: { title: '人像颜值库' },
@@ -44,8 +42,6 @@ function PortraitsPage() {
   const [section, setSection] = useState<'' | '正脸参考' | '造型氛围'>('')
   const [hair, setHair] = useState('')
   const [styleName, setStyleName] = useState('all')
-  const [onlyHot, setOnlyHot] = useState(false)
-  const [query, setQuery] = useState('')
   const [shown, setShown] = useState(60)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
 
@@ -54,18 +50,14 @@ function PortraitsPage() {
     return [...new Set(sub.map((p) => p.发型名称).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN'))
   }, [portraits, section, hair])
 
-  const q = query.trim().toLowerCase()
-
   const filtered = useMemo(() => {
     return portraits.filter((item) => {
       if (section && item.分区 !== section) return false
       if (hair && item.发长 !== hair) return false
       if (styleName !== 'all' && item.发型名称 !== styleName) return false
-      if (onlyHot && !item.热门) return false
-      if (q && !`${item.检索} ${localSearchText([item.分区, item.发长, item.发型名称, item.标题])}`.toLowerCase().includes(q)) return false
       return true
     })
-  }, [portraits, section, hair, styleName, onlyHot, q])
+  }, [portraits, section, hair, styleName])
 
   const currentItem = viewerIndex !== null ? filtered[viewerIndex] : null
 
@@ -84,22 +76,7 @@ function PortraitsPage() {
 
   return (
     <>
-      <PageHeader
-        title={t('人像颜值库')}
-        actions={
-          <Button
-            variant={onlyHot ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => {
-              setOnlyHot((v) => !v)
-              setShown(60)
-            }}
-          >
-            <FlameIcon className="size-3.5 text-orange-500" />
-            {t('Top10 热门')}
-          </Button>
-        }
-      />
+      <PageHeader title={t('人像颜值库')} />
 
       {/* 分区与发长切换药丸 */}
       <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:pb-0">
@@ -164,21 +141,8 @@ function PortraitsPage() {
         })}
       </div>
 
-      {/* 搜索与发型细分 */}
-      <div className="grid gap-3 rounded-[22px] bg-muted p-4 @xl/main:grid-cols-2 @3xl/main:grid-cols-[minmax(0,1fr)_260px_auto]">
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              setShown(60)
-            }}
-            placeholder={t('搜索发型款式、发色或 ID（如：波波头、狼尾、空气刘海、挑染、韩式）…')}
-            className="bg-background pl-9"
-          />
-        </div>
-
+      {/* 发型细分 */}
+      <div className="grid items-start gap-3 rounded-[22px] bg-muted p-4 @lg/main:grid-cols-[260px_auto] @lg/main:justify-start">
         <Select
           value={styleName}
           onValueChange={(v) => {
@@ -207,8 +171,6 @@ function PortraitsPage() {
             setSection('')
             setHair('')
             setStyleName('all')
-            setOnlyHot(false)
-            setQuery('')
             setShown(60)
           }}
         >
@@ -218,7 +180,7 @@ function PortraitsPage() {
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState title={t('没有找到匹配的人像参考')} description={t('试试更换发型关键词或重置筛选')} />
+        <EmptyState title={t('没有找到匹配的人像参考')} description="试试切换发型或重置筛选条件" />
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {filtered.slice(0, shown).map((item, idx) => {
@@ -275,13 +237,7 @@ function PortraitsPage() {
         </div>
       )}
 
-      {shown < filtered.length && (
-        <div className="flex justify-center pt-2">
-          <Button variant="outline" onClick={() => setShown((s) => s + 60)}>
-            {t('加载更多（剩余 {n} 张）', { n: filtered.length - shown })}
-          </Button>
-        </div>
-      )}
+      <GalleryAutoLoad shown={shown} total={filtered.length} onChange={setShown} />
 
       {/* 人像大图弹窗 */}
       <Dialog open={viewerIndex !== null} onOpenChange={(o) => !o && setViewerIndex(null)}>

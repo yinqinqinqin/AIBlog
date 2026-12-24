@@ -46,10 +46,8 @@ const HISTORY_KEY = 'pose_atlas_history_v3'
 const TASK_KEY = 'pose_atlas_active_task_v1'
 
 export type CollectionReturnPoint = {
-  query: string
-  lang: string
-  media: string
   activeTag: string
+  shuffleSeed: number | null
   page: number
   anchorId: string
   anchorTop: number

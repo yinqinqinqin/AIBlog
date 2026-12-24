@@ -1,25 +1,56 @@
 export const promptFields = ['subject', 'clothing', 'pose', 'style', 'scene', 'composition', 'camera', 'negative'] as const
-export const optionalPromptFields = ['reference', 'output', 'other'] as const
+const detailFields = ['expression', 'gaze', 'hair', 'makeup', 'accessories', 'props', 'interaction', 'palette', 'texture', 'mood', 'lighting', 'effects'] as const
+export const optionalPromptFields = [...detailFields, 'reference', 'output', 'other', 'presetConflict'] as const
+const studioPresetFields = ['subject', 'clothing', 'pose', 'style'] as const
+const presetKeys = new Set<PromptField>(studioPresetFields)
 type PromptField = typeof promptFields[number] | typeof optionalPromptFields[number]
+type InferredField = PromptField | 'mixed'
 type Parts = Partial<Record<PromptField, string[]>>
+export const promptGroups = [
+  { label: ['基础预设', 'Base Presets'], fields: studioPresetFields },
+  { label: ['人物细节', 'Character Details'], fields: ['expression', 'gaze', 'hair', 'makeup'] },
+  { label: ['场景与造型细节', 'Scene & Styling'], fields: ['accessories', 'props', 'interaction', 'scene', 'mood'] },
+  { label: ['构图与镜头', 'Composition & Camera'], fields: ['composition', 'camera'] },
+  { label: ['光影与画面质感', 'Lighting & Visual Finish'], fields: ['lighting', 'palette', 'texture', 'effects'] },
+  { label: ['输出与限制', 'Output & Constraints'], fields: ['reference', 'output', 'negative'] },
+  { label: ['', ''], fields: ['other', 'presetConflict'] },
+] as const satisfies readonly { label: TextPair; fields: readonly PromptField[] }[]
+const sectionOrder = promptGroups.flatMap(group => [...group.fields] as PromptField[])
 type TextPair = readonly [zh: string, en: string]
 
 const headings: Record<PromptField, TextPair> = {
   subject: ['人物', 'Subject'], clothing: ['服装', 'Clothing'], pose: ['姿势', 'Pose'],
   style: ['风格', 'Style'], scene: ['场景与环境', 'Scene & Environment'], composition: ['构图', 'Composition'],
-  camera: ['摄影与光线', 'Camera & Lighting'],
+  expression: ['表情', 'Facial Expression'], gaze: ['视线', 'Gaze'], hair: ['发型与发色', 'Hair & Hair Color'],
+  makeup: ['妆容', 'Makeup'], accessories: ['配饰', 'Accessories'], props: ['道具', 'Props'], interaction: ['画面互动', 'Interaction'],
+  palette: ['色彩与调色', 'Color Palette & Grading'], texture: ['材质与质感', 'Materials & Texture'],
+  mood: ['氛围与情绪', 'Mood & Atmosphere'], lighting: ['光线与布光', 'Lighting'],
+  camera: ['镜头与机位', 'Camera & Lens'], effects: ['画面效果', 'Visual Effects'],
   negative: ['负面提示词', 'Negative Prompt'], reference: ['参考图与保留项', 'References & Details to Preserve'],
-  output: ['输出规格', 'Output Specifications'], other: ['补充说明（原文）', 'Additional Original Instructions'],
+  output: ['输出规格', 'Output Specifications'], other: ['补充说明', 'Additional Notes'],
+  presetConflict: ['与预设冲突（不自动加入）', 'Conflicts With Presets (Not Added)'],
 }
 
-const aliases: Record<Exclude<PromptField, 'other'>, string> = {
-  subject: '人物|主体|主体内容|主要人物|主角|角色|角色设定|人物设定|人物描述|人物与表情|面部|五官|头发|发型|妆容|肤色|身形|人种|气质标签|眼睛|表情|subject|subjects|main subject|main character|person|character|characters|character setting|character description|character and expression|character expression|face|facial features|expression|hair|hairstyle|skin|skin tone|makeup|eyes|body type|age|identity',
-  clothing: '服装|服饰|服装方向|衣着|穿搭|衣服|服装与姿势|服装造型|造型与配饰|服装与配饰|面料|配饰|上装|下装|鞋子|clothing|clothes|clothing direction|clothing and pose|clothing pose|wardrobe|garment|garments|outfit|attire|costume|accessories|shoes|footwear|dress',
+const aliases: Record<Exclude<PromptField, 'presetConflict' | 'other'>, string> = {
+  subject: '人物|主体|主体内容|主要人物|主角|角色|角色设定|人物设定|人物描述|人物与表情|面部|五官|肤色|身形|人种|气质标签|眼睛|subject|subjects|main subject|main character|person|character|characters|character setting|character description|character and expression|face|facial features|skin|skin tone|eyes|body type|age|identity',
+  clothing: '服装|服饰|服装方向|衣着|穿搭|衣服|服装与姿势|服装造型|造型与配饰|服装与配饰|上装|下装|鞋子|clothing|clothes|clothing direction|clothing and pose|clothing pose|wardrobe|garment|garments|outfit|attire|costume|shoes|footwear|dress',
   pose: '姿势|姿态|动作|体态|手势|肢体语言|姿势与动作|姿势与表情|pose|poses|pose and action|pose and expression|posture|action|gesture|body language|positioning|stance',
-  style: '风格|艺术风格|摄影风格|视觉风格|画风|质感|质感与风格|画面质感|美学|调色|调色板|色彩控制|色彩|风格与色彩|风格与氛围|style|visual style|photography style|art style|texture|texture style|texture and style|aesthetic|aesthetics|rendering style|palette|color palette|colour palette|color grading|tone|the vibe',
-  scene: '场景|场景与环境|场景方向|环境|背景|场景与背景|地点|时间与天气|前景|道具|背景与光线|scene|scene direction|setting|environment|scene and environment|scene environment|background|background and lighting|background lighting|location|foreground|props|weather',
+  style: '风格|艺术风格|摄影风格|视觉风格|画风|质感与风格|美学|风格与色彩|风格与氛围|style|visual style|photography style|art style|texture style|texture and style|aesthetic|aesthetics|rendering style',
+  scene: '场景|场景与环境|场景方向|环境|背景|场景与背景|地点|时间与天气|前景|背景与光线|scene|scene direction|setting|environment|scene and environment|scene environment|background|background and lighting|background lighting|location|foreground|weather',
+  expression: '表情|面部表情|神情|面部神情|人物表情|微表情|嘴部表情|表情描述|面部表情描述|expression|expressions|facial expression|facial expressions|character expression|microexpression|micro expression',
+  gaze: '视线|眼神|目光|视线方向|眼神与视线|目光方向|gaze|gaze direction|eye direction|eye contact|line of sight',
+  hair: '发型与发色|头发|发型|发色|hair|hairstyle|haircut|hair style|hair color|hair colour|hair and hair color',
+  makeup: '妆容|妆面|彩妆|makeup|make up|cosmetics',
+  accessories: '配饰|首饰|饰品|珠宝|accessories|accessory|jewelry|jewellery',
+  props: '道具|手持道具|props|prop|handheld props',
+  interaction: '画面互动|互动|人物互动|interaction|subject interaction',
+  palette: '色彩与调色|调色|调色板|色彩控制|色彩|色调|palette|color palette|colour palette|color grading|colour grading|color palette and grading|tone',
+  texture: '材质与质感|材质|面料|质感|画面质感|纹理|texture|textures|material|materials|materials and texture|fabric',
+  mood: '氛围与情绪|氛围|情绪|气氛|情感氛围|mood|atmosphere|mood and atmosphere|the vibe',
+  lighting: '光线与布光|光线|布光|打光|光照|照明|lighting|lighting effect|light',
+  effects: '画面效果|视觉效果|特效|倒影|反射|粒子效果|visual effects|effects|reflection|reflections|vfx',
   composition: '构图|摄影构图|画面构图|画面布局|构图与取景|取景|景别|主体位置|留白|composition|framing|visual composition|image composition|subject placement|shot size|shot type',
-  camera: '摄影|摄影与光线|摄影构图与光线|拍摄角度|光线|布光|打光|光照|照明|镜头|镜头角度|焦距|景深|机位|构图与光线|构图与镜头|光线与质感|lighting|composition and lighting|composition lighting|composition and lens|composition lens|camera and lighting|camera lighting|camera|photography|camera angle|camera style|camera settings|lens|depth of field|focal length|lighting effect',
+  camera: '镜头与机位|camera and lens|摄影|摄影与光线|摄影构图与光线|拍摄角度|镜头|镜头角度|焦距|景深|机位|构图与光线|构图与镜头|光线与质感|composition and lighting|composition lighting|composition and lens|composition lens|camera and lighting|camera lighting|camera|photography|camera angle|camera style|camera settings|lens|depth of field|focal length',
   negative: '负面提示词|负面提示|负面|负向提示词|负向约束|负面约束|反向提示词|避免|禁止|不要|排除|negative|negatives|negative prompt|negative prompts|negative constraints|avoid|avoidance|exclude|exclusions|undesired',
   reference: '参考图|图像参考|参考图与保留项|参考图片|参考素材|人物参考|服装参考|姿势参考|保留项|保留原样|一致性要求|重点锁定|reference|references|reference image|reference images|image reference|image references|references and details to preserve|source image|input image|must keep|preserve original|identity lock|face lock',
   output: '输出规格|输出设置|输出格式|格式|画幅|画幅比例|长宽比|宽高比|纵横比|分辨率|尺寸|排版|版面|文字排版|画面文字|输出数量|output|output format|output specifications|format|aspect ratio|ratio|resolution|size|canvas size|dimensions|layout|panel layout|typography|text overlay|image count',
@@ -27,27 +58,72 @@ const aliases: Record<Exclude<PromptField, 'other'>, string> = {
 
 const headingKey = (text: string) => text.toLowerCase().trim().replace(/[\s_／/＆&–—-]+/gu, ' ').replace(/\s+/gu, ' ')
 const aliasIndex = new Map(Object.entries(aliases).flatMap(([key, values]) => values.split('|').map(label => [headingKey(label), key as PromptField] as const)))
-const lookup = (label: string) => aliasIndex.get(headingKey(label))
+const noteHeadings = /^(?:补充(?:说明|备注|要求|细节)?(?:[（(]原文[）)])?|备注|说明|细节|关键细节|额外要求|notes?|details|key details|additional (?:original )?(?:instructions|notes|details)|supplementary (?:instructions|notes|details))$/iu
+const lookup = (label: string): PromptField | undefined => {
+  const key = headingKey(label)
+  if (noteHeadings.test(key)) return 'other'
+  if (/^(?:身材|体型|body shape|physique)$/iu.test(key)) return 'subject'
+  if (/^(?:姿态与互动|动作与互动|pose and interaction|pose interaction)$/iu.test(key)) return 'pose'
+  if (/^(?:相机参数|摄影参数|camera parameters)$/iu.test(key)) return 'camera'
+  return aliasIndex.get(key) ?? combinedHeadingField(label)
+}
+function combinedHeadingField(label: string): PromptField | undefined {
+  const text = headingKey(label)
+  if (/^(?:(?:人物|角色)[与和、 ](?:表情|神情|视线|发型|妆容)|(?:character|subject)(?: and)? (?:expression|gaze))$/iu.test(text)) return 'subject'
+  if (/^(?:姿势[与和、 ](?:表情|视线)|pose(?: and)? (?:expression|gaze))$/iu.test(text)) return 'pose'
+  if (/^(?:服装[与和、 ]配饰|(?:outfit|clothing)(?: and)? accessories)$/iu.test(text)) return 'clothing'
+  if (/^(?:风格[与和、 ](?:色彩|氛围|质感)|style(?: and)? (?:colou?r|mood|texture))$/iu.test(text)) return 'style'
+  return undefined
+}
 const combinedFramingHeading = (label: string) => lookup(label) === 'camera' && /构图|\bcomposition\b/iu.test(label)
+const combinedPresetHeading = (label: string) => /(?:人物|角色)[与和、/ ](?:表情|神情|视线|发型|妆容)|姿势[与和、/ ](?:表情|视线)|服装[与和、/ ]配饰|造型与配饰|风格[与和、/ ](?:色彩|氛围|质感)|质感与风格|\b(?:(?:character|subject|pose)(?: and)? (?:expression|gaze)|(?:outfit|clothing)(?: and)? accessories|style(?: and)? (?:colou?r|mood|texture)|texture(?: and)? style)\b/iu.test(headingKey(label))
+
+const detailCues: Record<typeof detailFields[number], RegExp> = {
+  expression: /表情|神情|微笑|[浅轻淡灿苦冷傻]笑|笑容|一笑|含笑|嘴角|抿嘴|嘟嘴|皱眉|蹙眉|瞪眼|闭眼|眨眼|\b(?:facial expressions?|expressions?|smil(?:e[sd]?|ing)|smirks?|smirking|grin(?:s|ning)?|frown(?:s|ing)?|pout(?:s|ing)?|winks?|winking|furrowed brows?|mouth (?:slightly )?(?:open|closed)|closed eyes)\b/iu,
+  gaze: /视线|目光|眼神|凝视|注视|看向|看着|望向|直视|\b(?:gaze[sd]?|gazing|eye contact|look(?:s|ing)? (?:directly |straight )?(?:at|into|toward[s]?|away|up|down)|staring|glancing)\b/iu,
+  hair: /发型|发色|头发|刘海|发丝|发髻|长发|短发|马尾|卷发|波波头|齐肩发|\b(?:hair|hairstyle|bangs|ponytail|braids?|bob haircut|bob cut)\b/iu,
+  makeup: /妆容|妆面|眼妆|唇妆|腮红|口红|眼线|\b(?:makeup|make-up|lipstick|eyeliner|eyeshadow|blush makeup)\b/iu,
+  accessories: /配饰|首饰|饰品|耳环|耳饰|项链|手链|戒指|\b(?:accessories|jewell?ery|earrings?|necklace|bracelet)\b/iu,
+  props: /道具|手持|手拿|\b(?:props?|holding|holds)\b/iu,
+  interaction: /(?:另一人|他人|第二人)(?:的|一只|伸出)|(?:手|手臂)从(?:画面|镜头).{0,14}伸入|仅保留这只手|不出现第二张脸|\b(?:another person's hand|someone else's hand|no second face)\b/iu,
+  palette: /色彩|色调|调色|配色|低饱和|冷暖对比|\b(?:colou?r palette|colou?r grading|monochromatic palette|muted tones|desaturated colou?rs)\b/iu,
+  texture: /材质|面料|质感|纹理|\b(?:texture[ds]?|materials?|fabric|film grain)\b/iu,
+  mood: /氛围|气氛|情绪|氛围感|\b(?:mood|atmosphere|ambience|vibe)\b/iu,
+  lighting: /布光|光线|侧光|逆光|轮廓光|自然光|柔光|补光|\b(?:lighting|key light|rim light|backlighting|side light|soft light|natural light|fill light)\b/iu,
+  effects: /倒影|反射|反光|镜面|光晕|眩光|拖影|动感模糊|粒子|\b(?:reflections?|glare|lens flare|motion blur|bokeh|particles?|light trails?)\b/iu,
+}
+const detectedDetails = (text: string) => detailFields.filter(key => detailCues[key].test(text))
+
+const garmentCues = /(?:穿着|身穿|内搭|外搭|上衣|外套|夹克|裙|卫衣|衬衫|裤|衣料|衣物|衣服|服装|服饰|内衣|短袜|丝袜|鞋袜|泳装|胸衣|露腰)|\b(?:wears?|wearing|dressed in|dress(?:es)?|shirts?|tops?|blouses?|skirts?|jackets?|coats?|trousers|pants|jeans|shorts|hoodies?|outfits?|wardrobe|clothing|underwear|lingerie|bras?|socks|shoes|boots)\b/iu
+const outputRatio = /^(?:竖幅|横幅|竖版|横版|纵向|横向|画幅比例|画幅|宽高比|长宽比|纵横比|aspect ratio|portrait|landscape|vertical|horizontal)\s*[:：]?\s*\d{1,3}\s*[:：/／]\s*\d{1,3}(?=$|[\s，,。；;])/iu
 
 const cues: Partial<Record<PromptField, RegExp>> = {
-  subject: /人物|主角|女孩|女性|男性|少女|发型|长发|短发|五官|肤色|妆容|\b(?:woman|women|man|men|girl|boy|person|portrait of|subject|character|hairstyle|hair|makeup|skin tone|facial features)\b/iu,
-  clothing: /穿着|身穿|穿戴|上衣|外套|夹克|裙子|连衣裙|卫衣|衬衫|裤子|配饰|鞋袜|服装|穿搭|\b(?:wears?|wearing|dressed in|dress|shirt|blouse|skirt|jacket|coat|trousers|pants|jeans|hoodie|outfit|wardrobe|clothing|accessories)\b/iu,
+  subject: /人物|主角|女孩|女性|男性|少女|发型|五官|肤色|妆容|身材|身形|体型|\b(?:woman|women|man|men|girl|boy|person|portrait of|subject|character|hairstyle|hair|makeup|skin tone|facial features|petite|slender|physique|build)\b/iu,
+  clothing: garmentCues,
   pose: /坐在|站在|站立|侧卧|蹲下|跪坐|回头|转身|抬手|抬头|低头|双手|姿势|手势|\b(?:posing|pose|standing|sitting|seated|kneeling|leaning|arms crossed|hands on|looking at|looks? away|lying on|turning toward)\b/iu,
   style: /写实|插画|赛璐璐|动漫风|电影感|胶片质感|水彩|厚涂|画风|色调|视觉风格|\b(?:photorealistic|hyperrealistic|illustration|watercolor|anime|cel shading|pixel art|cinematic aesthetic|film grain|color palette|colour palette|rendering style|editorial aesthetic)\b/iu,
   scene: /场景|环境|背景|城市街道|街道上|室内|室外|摄影棚|咖啡馆|卧室|雨夜|\b(?:setting|backdrop|background|foreground|outdoors|indoors|on a street|bedroom|cafe|café|in a studio|in a forest|scenery)\b/iu,
   composition: /构图|取景|留白|景别|特写|全景|半身|三分法|对称|居中|引导线|低机位取景|\b(?:composition|framing|close[- ]up|wide shot|medium shot|full[- ]body shot|rule of thirds|symmetrical|centered|centred|negative space|leading lines|subject placement)\b/iu,
-  camera: /景深|机位|焦距|毫米镜头|长焦|广角|布光|侧光|逆光|轮廓光|自然光|光线|\b(?:lighting|key light|rim light|backlighting|side light|soft light|natural light|lens|depth of field|eye level|camera angle)\b|\b\d{2,3}\s?mm\b/iu,
+  camera: /景深|机位|焦距|毫米镜头|长焦|广角|镜头|\b(?:lens|depth of field|eye level|camera angle|low angle|high angle|low-angle|high-angle)\b|\b\d{2,3}\s?mm\b/iu,
 }
 
-function guess(text: string): PromptField {
+function guess(text: string): InferredField {
   const line = text.trim().replace(/^(?:[-*•>]+\s*|\d+[.)、]\s*)+/u, '')
   if (/^(?:避免|禁止|不要|切勿|排除|avoid\b|exclude\b|do not\b|don't\b)/iu.test(line)) return 'negative'
   if (/^(?:保留|严格保持|仅参考|依据参考|以参考|参考(?:图|图片)|(?:keep|preserve|retain)\b.+\b(?:original|same|reference|identity|face)\b|(?:use|based on|match|follow)\b.{0,55}\b(?:reference|input image|uploaded image)\b)/iu.test(line)) return 'reference'
-  if (/^(?:画幅|尺寸|分辨率|长宽比|宽高比|纵横比|输出(?:规格|格式|尺寸|分辨率|一张|两张)|版面|排版|aspect ratio\b|resolution\b|output (?:format|size|dimensions|one|two|a single)\b|canvas size\b|typography\b|(?:vertical|horizontal|portrait|landscape)\s+\d{1,2}\s*[:：]\s*\d{1,2}\b|(?:竖版|横版|纵向|横向)\s*\d{1,2}\s*[:：]\s*\d{1,2})/iu.test(line)) return 'output'
+  if (outputRatio.test(line) || /^(?:画幅|尺寸|分辨率|长宽比|宽高比|纵横比|输出(?:规格|格式|尺寸|分辨率|一张|两张)|版面|排版|aspect ratio\b|resolution\b|output (?:format|size|dimensions|one|two|a single)\b|canvas size\b|typography\b)/iu.test(line)) return 'output'
   // Mixed directions stay together. Separating a clause on a keyword can change its meaning.
   if (/(?:不要|切勿|避免|禁止|\b(?:avoid|without|don't|do not)\b)/iu.test(line)) return 'other'
-  if (/^(?:身穿|穿着|穿戴|服装|穿搭|配饰|鞋袜|(?:wearing|dressed in|outfit|wardrobe)\b)/iu.test(line)) return 'clothing'
+  if (detailCues.interaction.test(line)) return 'interaction'
+  // Keep the clothing on the subject separate from an observer's foreground clothing.
+  if (/^(?:前景|底部近景|foreground\b)/iu.test(line)) return 'scene'
+  // Garment cut, fabric and layering belong to the outfit, not independent visual details.
+  if (garmentCues.test(line)) return 'clothing'
+  const details = detectedDetails(line)
+  if (details.length === 1) return details[0]
+  if (details.length > 1) return 'mixed'
+  if (/^(?:身穿|穿着|穿戴|服装|穿搭|鞋袜|(?:wearing|dressed in|outfit|wardrobe)\b)/iu.test(line)) return 'clothing'
+  if (/^(?:双臂|两臂|手臂|前臂).{0,10}(?:抬起|抬高|屈肘|弯曲|交叉|伸直|举起)|^(?:both |the )?arms?\s+(?:raised|bent|crossed|extended)/iu.test(line)) return 'pose'
   if (/^(?:坐在|站在|站立|侧卧|回头|转身|抬手|抬头|低头|(?:sitting|standing|seated|kneeling|looking at)\b)/iu.test(line)) return 'pose'
   if (/^(?:背景|场景|环境|(?:background|backdrop)\b)/iu.test(line)) return 'scene'
   if (/^(?:构图|取景|留白|景别|(?:framing|composition|negative space|subject placement)\b)/iu.test(line)) return 'composition'
@@ -57,7 +133,7 @@ function guess(text: string): PromptField {
   return matches.length === 1 ? matches[0] : 'other'
 }
 
-function readHeading(line: string): { field: PromptField; body: string; mixed?: boolean } | undefined {
+function readHeading(line: string): { field: PromptField; label: string; body: string } | undefined {
   const trimmed = line.trim()
   const markdown = /^(?:#{1,6}\s+|\*\*|__|【|\[)/u.test(trimmed)
   const clean = trimmed.replace(/^(?:(?:#{1,6}|[-*•>])\s+|\d+[.)、]\s*|[（(]\d+[）)]\s*)+/u, '')
@@ -66,19 +142,19 @@ function readHeading(line: string): { field: PromptField; body: string; mixed?: 
   const split = clean.match(/^([^:：]{1,56})\s*[:：]\s*(.*)$/u)
   const label = (split ? split[1] : clean).trim()
   const field = lookup(label)
-  if (field) {
-    const body = split?.[2].trim() || ''
-    if (combinedFramingHeading(label)) return { field, body, mixed: true }
-    // Keep noncanonical subheadings such as Hair, Lens, or Aspect Ratio.
-    return { field, body: headings[field].some(name => headingKey(name) === headingKey(label)) ? body : body ? `${label}：${body}` : split ? `${label}：` : '' }
+  if (field) return { field, label, body: split?.[2].trim() || '' }
+  // An unfamiliar heading is a supplement, not a continuation of the preceding preset field.
+  if (!outputRatio.test(clean) && (markdown || (split && /^\p{L}[\p{L}\p{N}_ &/()、与-]{0,34}$/u.test(label) && label.split(/\s+/u).length <= 6))) {
+    return split ? { field: 'other', label, body: split[2].trim() } : { field: 'other', label: '', body: trimmed }
   }
-  const otherHeading = /^(?:主题|标题|提示词|补充|重要|要求|细节|分镜|氛围|情绪|材质|文字|第.{1,3}格|(?:theme|title|prompt|details|important|additional|notes?|constraints|mood|atmosphere|materials?|text|panel\s*\d|shot\s*\d)\b)/iu
-  if (markdown || (split && /^[\p{L}\p{N}_ &/()-]{1,45}$/u.test(label) && (split[2] === '' || otherHeading.test(label)))) return { field: 'other', body: trimmed }
   return undefined
 }
 
 function push(parts: Parts, key: PromptField, value: string) {
-  if (value.trim()) (parts[key] ??= []).push(value.trim())
+  const clean = value.trim()
+  if (!clean) return
+  const list = (parts[key] ??= [])
+  if (!list.includes(clean)) list.push(clean)
 }
 
 const clauseStart = /^(?:身穿|穿着|穿戴|服装|穿搭|配饰|鞋袜|坐在|站在|站立|侧卧|回头|转身|抬手|抬头|低头|背景|场景|环境|光线|布光|构图|景深|机位|镜头|画风|色调|避免|不要|禁止|仅参考|保留|(?:wearing|dressed in|sitting|standing|seated|kneeling|looking at|background|backdrop|lighting|framing|composition|camera|avoid|do not|preserve)\b)/iu
@@ -92,72 +168,231 @@ function proseUnits(line: string): string[] {
     const chunks = sentence.split(/(?<=[，,])\s*/u)
     const units: string[] = []
     for (const chunk of chunks) {
-      if (!units.length || clauseStart.test(chunk) && guess(chunk) !== 'other') units.push(chunk)
+      const field = classifyNote(chunk)
+      if (!units.length || (clauseStart.test(chunk) || garmentCues.test(chunk) || detectedDetails(chunk).length > 0) && field !== 'other') units.push(chunk)
       else units[units.length - 1] += ` ${chunk}`
     }
     return units
   })
 }
 
+const presetOverride = /(?:忽略|替换|更换|改用|不要沿用|不使用).{0,20}(?:参考图|预设|原人物|角色|服装|姿势|画风)|\b(?:ignore|skip|replace|override|discard|do not use)\b.{0,35}\b(?:references?|presets?|subject|outfit|pose|style)\b|\b(?:change|use)\b.{0,16}\b(?:different|another) (?:subject|character|outfit|pose|style)\b/iu
+
+// Split notes at top-level boundaries, not inside quoted text or parenthetical qualifiers.
+function noteUnits(text: string, splitCommas = true): string[] {
+  const close: Record<string, string> = { '“': '”', '‘': '’', '「': '」', '『': '』', '（': '）', '(': ')', '[': ']', '【': '】', '"': '"' }
+  const stack: string[] = []
+  const result: string[] = []
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]
+    if (char === stack.at(-1)) { stack.pop(); continue }
+    const inQuote = ['"', '”', '’', '」', '』'].includes(stack.at(-1) ?? '')
+    if (inQuote) continue
+    if (Object.prototype.hasOwnProperty.call(close, char)) { stack.push(close[char]); continue }
+    if (stack.length) continue
+    const next = text.slice(i + 1)
+    let boundary = /[。！？；;]/u.test(char) || /[.!?]/u.test(char) && /^\s+[A-Z]/u.test(next)
+    if (splitCommas && /[,，]/u.test(char) && !/^(?:避免|不要|禁止|排除|avoid\b|exclude\b|do not\b|no\b)/iu.test(text.slice(start, i).trim())) {
+      const rest = next.trimStart()
+      const lead = classifyNote(rest.split(/[,，;；。]/u, 1)[0])
+      boundary = clauseStart.test(rest) || lead !== 'other'
+    }
+    if (boundary) {
+      result.push(text.slice(start, i + 1))
+      start = i + 1
+    }
+  }
+  result.push(text.slice(start))
+  return result
+}
+
+function classifyNote(text: string): PromptField {
+  if (presetOverride.test(text)) return 'presetConflict'
+  const field = guess(text)
+  const details = detectedDetails(text)
+  // “Keep the reflection” describes an effect; actual reference bindings stay separate.
+  if (field === 'reference' && details.length && !/参考|\b(?:references?|input|uploaded|source image)\b/iu.test(text)) return details[0]
+  if (field !== 'mixed' && field !== 'other') return field
+  // Keep a multi-detail clause whole under its main visual category, without duplicating it.
+  if (field === 'mixed') return details.find(key => key !== 'mood' && key !== 'palette') ?? details[0] ?? 'other'
+  if (/(?:不要|切勿|避免|禁止|\b(?:avoid|without|don't|do not)\b)/iu.test(text)) return 'other'
+  if (cues.composition?.test(text)) return 'composition'
+  if (cues.camera?.test(text)) return 'camera'
+  if (cues.scene?.test(text)) return 'scene'
+  return 'other'
+}
+
+// Recognize only known headings after a boundary. Never split a ratio, camera value,
+// quote, parenthetical qualifier, or arbitrary prose at a colon.
+function expandInlineHeadings(line: string): string[] {
+  const ends: Record<string, string> = { '“': '”', '‘': '’', '「': '」', '『': '』', '（': '）', '(': ')', '[': ']', '【': '】', '"': '"' }
+  const stack: string[] = []
+  const chunks: string[] = []
+  let start = 0
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i]
+    if (char === stack.at(-1)) { stack.pop(); continue }
+    if (['"', '”', '’', '」', '』'].includes(stack.at(-1) ?? '')) continue
+    if (!stack.length && (i === start || /[\s:：。！？；;.!?]/u.test(line[i - 1])) && /[\p{L}*_]/u.test(char)) {
+      const marker = line.slice(i, i + 70).match(/^(?:\*\*|__)?([\p{L}][\p{L}\p{N}_ /／＆&、与-]{0,39}?)(?:\*\*|__)?\s*[:：]/u)
+      if (marker && lookup(marker[1]) && !outputRatio.test(line.slice(i))) {
+        if (i > start && line.slice(start, i).trim()) chunks.push(line.slice(start, i).trim())
+        start = i
+        i += marker[0].length - 1
+        continue
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(ends, char)) stack.push(ends[char])
+  }
+  chunks.push(line.slice(start))
+  return chunks
+}
+
+const redundantLabels: Partial<Record<PromptField, RegExp>> = {
+  subject: /^(?:身材|体型|身形|body shape|body type|physique)$/iu,
+  camera: /^(?:相机参数|摄影参数|camera parameters)$/iu,
+  pose: /^(?:姿态与互动|动作与互动|pose and interaction|pose interaction)$/iu,
+  scene: /^(?:场景|环境|背景|scene|setting|environment|background)$/iu,
+  hair: /^(?:发型|头发|hair|hairstyle)$/iu,
+  lighting: /^(?:光线|布光|lighting|light)$/iu,
+  texture: /^(?:质感|画面质感|texture)$/iu,
+}
+
 function splitSections(text: string): Parts {
   const parts: Parts = {}
-  const pushMixed = (text: string) => {
-    for (const line of text.split('\n')) {
-      // Keep an inseparable clause once, but split clearly marked framing and lighting directions.
-      for (const part of proseUnits(line)) {
-        const composition = cues.composition?.test(part)
-        const camera = cues.camera?.test(part)
-        push(parts, composition && !camera ? 'composition' : 'camera', part)
+  const withLabel = (field: PromptField, label: string, body: string) => {
+    const key = headingKey(label)
+    return label && !redundantLabels[field]?.test(key) && !headings[field].some(name => headingKey(name) === key) ? `${label}：${body}` : body
+  }
+
+  function pushNotes(label: string, body: string) {
+    for (const line of body.split('\n')) {
+      const nested = readHeading(line)
+      const content = (nested?.body || line).trim()
+      for (const unit of noteUnits(content)) {
+        const text = unit.trim().replace(/^(?:(?:[-*•>]\s*)|\d+[.)、]\s*)+/u, '').replace(/[，,]$/u, '')
+        const inferred = classifyNote(text)
+        const target = inferred === 'other' && nested && !presetOverride.test(text) ? nested.field : inferred
+        const originalLabel = nested?.label || label
+        push(parts, target, target === 'other' && originalLabel && !noteHeadings.test(headingKey(originalLabel)) ? withLabel(target, originalLabel, text) : text)
       }
     }
   }
+
+  function pushBlock(field: PromptField, label: string, body: string) {
+    if (!body.trim()) return
+    if (field === 'other') { pushNotes(label, body); return }
+    const combined = combinedPresetHeading(label)
+    const cameraOrScene = field === 'camera' || /背景与光线|background (?:and )?lighting/iu.test(label)
+    const cleanDetail = field === 'hair' || field === 'texture'
+    if (!presetKeys.has(field) && !cameraOrScene && !cleanDetail) {
+      if (!presetOverride.test(body)) push(parts, field, withLabel(field, label, body))
+      else {
+        const kept: string[] = []
+        for (const unit of body.split('\n').flatMap(line => noteUnits(line))) {
+          if (presetOverride.test(unit)) push(parts, 'presetConflict', unit)
+          else if (unit.trim()) kept.push(unit.trim())
+        }
+        if (kept.length) push(parts, field, withLabel(field, label, kept.join('\n')))
+      }
+      return
+    }
+    const units = body.split('\n').flatMap(line => cleanDetail ? noteUnits(line) : proseUnits(line)).map(unit => unit.trim()).filter(Boolean)
+    const grouped: Parts = {}
+    for (const unit of units) {
+      const inferred = classifyNote(unit)
+      let target: PromptField = field
+      if (inferred === 'presetConflict') target = inferred
+      else if (cleanDetail && (inferred === 'clothing' || (field === 'texture' && /(?:躯干|上半身|胸口|袖口|腰部).{0,24}(?:露出|露着|覆盖|裹着).{0,16}(?:面料|布料|织物)/u.test(unit)))) target = 'clothing'
+      else if (cleanDetail && (inferred === 'scene' || inferred === 'interaction' || inferred === 'composition' || inferred === 'camera' || inferred === 'pose')) target = inferred
+      else if (presetKeys.has(field)) {
+        if (inferred !== 'other') target = inferred
+        else if (combined) target = 'other'
+      } else if (cameraOrScene) {
+        const composition = combinedFramingHeading(label) && Boolean(cues.composition?.test(unit))
+        const lighting = detailCues.lighting.test(unit)
+        const camera = Boolean(cues.camera?.test(unit))
+        if (lighting && !camera && !composition) target = 'lighting'
+        else if (composition && !camera && !lighting) target = 'composition'
+      }
+      push(grouped, target, target === field ? unit : unit.replace(/[，,]\s*$/u, ''))
+    }
+    for (const [target, lines] of Object.entries(grouped) as [PromptField, string[]][]) {
+      const text = lines.join('\n')
+      push(parts, target, target === field && !combinedFramingHeading(label) && !/^(?:摄影与光线|camera (?:and )?lighting)$/iu.test(headingKey(label)) ? withLabel(field, label, text) : text)
+    }
+  }
+
+  function pushJson(key: string, value: unknown) {
+    if (value == null || value === '' || Array.isArray(value) && !value.length) return
+    const field = lookup(key) || 'other'
+    if (typeof value === 'string') {
+      pushBlock(field, key, value.trim())
+      return
+    }
+    if (field === 'other' && typeof value === 'object') {
+      if (Array.isArray(value)) for (const item of value) pushJson(key, item)
+      else for (const [nestedKey, nestedValue] of Object.entries(value)) pushJson(nestedKey, nestedValue)
+      return
+    }
+    if (presetKeys.has(field) && value && typeof value === 'object' && !Array.isArray(value)) {
+      const base: Record<string, unknown> = Object.create(null)
+      for (const [nestedKey, nestedValue] of Object.entries(value)) {
+        const nestedField = lookup(nestedKey)
+        if (nestedField && nestedField !== field) pushJson(nestedKey, nestedValue)
+        else if (nestedField === field) base[nestedKey] = nestedValue
+        else if (/^(?:name|age|gender|identity|description|type|name of character|姓名|年龄|性别|身份|描述|类型)$/iu.test(nestedKey)) {
+          if (typeof nestedValue === 'string' && /^(?:description|描述)$/iu.test(nestedKey)) pushBlock(field, '', nestedValue)
+          else base[nestedKey] = nestedValue
+        } else pushJson(nestedKey, nestedValue)
+      }
+      if (Object.keys(base).length) push(parts, field, `${key}：${JSON.stringify(base, null, 2)}`)
+      return
+    }
+    // Inspect text arrays inside preset fields so their separable details can be sorted too.
+    if (presetKeys.has(field) && Array.isArray(value) && value.every(item => typeof item === 'string')) {
+      for (const item of value) pushBlock(field, key, item)
+      return
+    }
+    const serialized = JSON.stringify(value, null, 2)
+    const inferred = presetKeys.has(field) ? classifyNote(serialized) : field
+    push(parts, inferred === 'other' && presetKeys.has(field) && !combinedPresetHeading(key) ? field : inferred, `${key}：${serialized}`)
+  }
+
   const raw = text.trim()
   const content = raw.match(/^```(?:json|text|markdown)?\s*\r?\n([\s\S]*?)\r?\n```$/iu)?.[1] ?? raw
-  // Read machine-formatted prompts as data, keeping whole nested values together.
   if (/^[{[]/u.test(content)) {
     try {
       const parsed: unknown = JSON.parse(content)
       if (parsed && !Array.isArray(parsed) && typeof parsed === 'object' && Object.keys(parsed).some(key => lookup(key))) {
-        for (const [key, value] of Object.entries(parsed)) {
-          const field = lookup(key) || 'other'
-          if (value == null || value === '' || (Array.isArray(value) && !value.length)) continue
-          const body = typeof value === 'string' ? value.trim() : JSON.stringify(value, null, 2)
-          if (body && typeof value === 'string' && combinedFramingHeading(key)) pushMixed(body)
-          else if (body) push(parts, field, `${key}：${body}`)
-        }
+        for (const [key, value] of Object.entries(parsed)) pushJson(key, value)
       } else push(parts, 'other', raw)
       return parts
     } catch {
-      // A JSON-like prompt that cannot be parsed stays intact when used as a supplement.
       if (content.startsWith('{') || /^\[\s*(?:\{|\[|")/u.test(content) || content !== raw) {
         push(parts, 'other', raw)
         return parts
       }
     }
   }
-  const prose: string[] = []
-  let current: { field: PromptField; lines: string[]; mixed?: boolean } | undefined
-  const flushProse = () => {
-    for (const line of prose.splice(0)) {
-      for (const sentence of proseUnits(line)) push(parts, guess(sentence), sentence)
-    }
-  }
-  const flushBlock = () => {
-    if (current?.mixed) pushMixed(current.lines.join('\n'))
-    else if (current) push(parts, current.field, current.lines.join('\n'))
-    current = undefined
-  }
-  for (const line of content.split(/\r?\n/u)) {
+  let current: { field: PromptField; label: string; lines: string[] } | undefined
+  const flush = () => { if (current) pushBlock(current.field, current.label, current.lines.join('\n')) }
+  for (const line of content.replace(/(?:&#0*10;|&#x0*a;)/giu, '\n').split(/\r?\n/u).flatMap(expandInlineHeadings)) {
     const heading = readHeading(line)
     if (heading) {
-      flushProse()
-      flushBlock()
-      current = { field: heading.field, mixed: heading.mixed, lines: heading.body ? [heading.body] : [] }
-    } else if (current) current.lines.push(line)
-    else if (line.trim()) prose.push(line)
+      flush()
+      current = { field: heading.field, label: heading.label, lines: heading.body ? [heading.body] : [] }
+    } else if (current && (current.field === 'other' || !presetOverride.test(line.trim()))) current.lines.push(line)
+    else if (presetOverride.test(line.trim())) {
+      flush()
+      current = { field: 'other', label: '', lines: [line] }
+    } else {
+      const units = noteUnits(line)
+      for (const unit of units) push(parts, classifyNote(unit), units.length > 1 ? unit.replace(/[，,]\s*$/u, '') : unit)
+    }
   }
-  flushProse()
-  flushBlock()
+  flush()
   return parts
 }
 
@@ -208,30 +443,68 @@ export function buildPromptSections(text: string, language: string, preset = 're
   const l = language === 'zh' ? 0 : 1
   const parts = splitSections(text)
   const defaults = defaultsFor(preset, Boolean(parts.style?.length))
-  return [
-    ...promptFields.map(key => ({ key, label: headings[key][l], text: parts[key]?.join('\n') || defaults[key][l], isDefault: !parts[key]?.length })),
-    ...optionalPromptFields.flatMap(key => parts[key]?.length ? [{ key, label: headings[key][l], text: parts[key].join('\n'), isDefault: false }] : []),
-  ]
+  const seen = new Set<string>()
+  const seenConflicts = new Set<string>()
+  return sectionOrder.flatMap<PromptSection>(key => {
+    const keys = key === 'presetConflict' ? seenConflicts : seen
+    const original = parts[key]?.flatMap(block => block.split('\n')).flatMap(line => {
+      const trimmed = line.trim()
+      if (!trimmed || /[:：]\s*$/u.test(trimmed) && !readHeading(trimmed)?.body) return []
+      const units = noteUnits(line, false)
+      const kept = units.filter(unit => {
+        const text = unit.trim()
+        const parsed = readHeading(text)
+        const normalized = (parsed?.body || text).normalize('NFKC').replace(/\s+/gu, ' ').replace(/[。.!！?？,，;；]+$/u, '').toLowerCase()
+        if (!normalized || keys.has(normalized)) return false
+        keys.add(normalized)
+        return true
+      })
+      if (!kept.length) return []
+      return [kept.length === units.length ? line : kept.join('').trim()]
+    }).join('\n')
+    if (original) return [{ key, label: headings[key][l], text: original, isDefault: false }]
+    if (Object.prototype.hasOwnProperty.call(defaults, key) && (key !== 'camera' || !parts.lighting?.length)) {
+      return [{ key, label: headings[key][l], text: defaults[key as typeof promptFields[number]][l], isDefault: true }]
+    }
+    return []
+  })
+}
+
+export function groupPromptSections(sections: readonly PromptSection[], language: string) {
+  const byKey = new Map(sections.map(section => [section.key, section]))
+  return promptGroups.flatMap(group => {
+    const items = group.fields.flatMap(key => {
+      const section = byKey.get(key)
+      return section ? [section] : []
+    })
+    return items.length ? [{ label: group.label[language === 'zh' ? 0 : 1], sections: items }] : []
+  })
 }
 
 export const formatPromptSections = (sections: PromptSection[]) => sections.map(section => `${section.label}：\n${section.text}`).join('\n\n')
 
-const studioPresetFields = ['subject', 'clothing', 'pose', 'style'] as const
 export type StudioPresetField = typeof studioPresetFields[number]
 
 export type StudioTemplate = { language: string; sections: PromptSection[] }
 
-export function applyStudioPresetFields(template: StudioTemplate, presets: Record<StudioPresetField, string>): string {
+export function applyStudioPresetFields(template: StudioTemplate, presets: Partial<Record<StudioPresetField, string>>): string {
   const { sections, language } = template
-  const presetKeys = new Set<PromptField>(studioPresetFields)
   const labels = language === 'zh' ? 0 : 1
-  return formatPromptSections([
-    ...studioPresetFields.map(key => ({ key, label: headings[key][labels], text: presets[key], isDefault: true })),
-    ...sections.filter(section => !presetKeys.has(section.key) && !section.isDefault && section.text.trim()),
-  ])
+  const base = formatPromptSections(studioPresetFields.flatMap<PromptSection>(key => {
+    const preset = presets[key]?.trim()
+    if (preset) return [{ key, label: headings[key][labels], text: preset, isDefault: true }]
+    const original = sections.find(section => section.key === key && !section.isDefault && section.text.trim())
+    return original ? [original] : []
+  }))
+  const details = sections.filter(section => section.key !== 'presetConflict' && !presetKeys.has(section.key) && !section.isDefault && section.text.trim())
+  const groups = groupPromptSections(details, language).map(group => {
+    const lines = formatPromptSections(group.sections)
+    return group.label ? `【${group.label}】\n${lines}` : lines
+  })
+  return [base, ...groups].filter(Boolean).join('\n\n')
 }
 
-const editablePromptFields = ['scene', 'camera', 'negative'] as const
+const editablePromptFields = ['scene', 'camera', 'lighting', 'negative'] as const
 type EditableField = typeof editablePromptFields[number]
 export type StudioPromptDraft = { language: 'zh' | 'en'; fields: Record<EditableField, string> }
 
@@ -260,7 +533,7 @@ export function createStudioPromptDraft(sections: PromptSection[], language: str
     if (!section || (section.isDefault && key !== 'negative')) return ''
     return transferableText(section.text, key)
   }
-  return { language: lang, fields: { scene: getField('scene'), camera: getField('camera'), negative: getField('negative') } }
+  return { language: lang, fields: { scene: getField('scene'), camera: getField('camera'), lighting: getField('lighting'), negative: getField('negative') } }
 }
 
 function studioDraftSections(draft: StudioPromptDraft): PromptSection[] {

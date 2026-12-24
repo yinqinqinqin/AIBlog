@@ -16,9 +16,30 @@ const source = `人物：原案例人物
 画幅比例：4:5`
 
 describe('图库模板与合成台预设', () => {
-  it('八栏顺序固定，并保留原案例的输出规格供参考', () => {
+  it('只覆盖有参考图的栏，空槽位保留卡片原文', () => {
+    const sections = buildPromptSections(source, 'zh')
+    const choices = { subject: '当前人物参考', clothing: '当前服装参考', pose: '当前姿势参考' }
+    for (const key of Object.keys(choices) as (keyof typeof choices)[]) {
+      const joined = applyStudioPresetFields({ language: 'zh', sections }, { [key]: choices[key], style: '当前画风' })
+      expect(joined).toContain(choices[key])
+      expect(joined).toContain('风格：\n当前画风')
+      const originals = { subject: '原案例人物', clothing: '原案例蓝色外套', pose: '原案例向左坐' }
+      for (const [field, text] of Object.entries(originals)) {
+        if (field === key) expect(joined).not.toContain(text)
+        else expect(joined).toContain(text)
+      }
+    }
+    const allEmpty = applyStudioPresetFields({ language: 'zh', sections }, { style: '当前画风' })
+    expect(allEmpty).toContain('人物：\n原案例人物\n\n服装：\n原案例蓝色外套\n\n姿势：\n原案例向左坐')
+    const sparse = applyStudioPresetFields({ language: 'en', sections: buildPromptSections('Lighting: soft light', 'en') }, { style: 'Current style' })
+    expect(sparse).toContain('Style：\nCurrent style')
+    expect(sparse).not.toMatch(/^(Subject|Clothing|Pose)：/m)
+    expect(sparse).toContain('soft light')
+  })
+
+  it('保留基础栏顺序，并把输出规格归入输出与限制', () => {
     const sections = buildPromptSections(source, 'zh', 'anime')
-    expect(sections.slice(0, 8).map(section => section.key)).toEqual(promptFields)
+    expect(sections.filter(section => new Set<string>(promptFields).has(section.key)).map(section => section.key)).toEqual(promptFields)
     expect(sections.find(section => section.key === 'style')?.text).toBe('原案例油画')
     expect(sections.find(section => section.key === 'output')?.text).toContain('4:5')
   })
@@ -27,21 +48,122 @@ describe('图库模板与合成台预设', () => {
     const sections = buildPromptSections('摄影构图与光线：居中构图。柔和逆光。\n镜头：85mm。', 'zh')
     expect(sections.find(section => section.key === 'composition')?.text).toBe('居中构图。')
     const camera = sections.find(section => section.key === 'camera')?.text
-    expect(camera).toBe('柔和逆光。\n镜头：85mm。')
+    expect(camera).toBe('镜头：85mm。')
+    expect(sections.find(section => section.key === 'lighting')?.text).toBe('柔和逆光。')
     const english = buildPromptSections('Composition & Lighting: Use the rule of thirds. Use soft light.', 'en')
     expect(english.find(section => section.key === 'composition')?.text).toBe('Use the rule of thirds.')
-    expect(english.find(section => section.key === 'camera')?.text).toBe('Use soft light.')
+    expect(english.find(section => section.key === 'lighting')?.text).toBe('Use soft light.')
   })
 
-  it('加入时固定四项在前，场景、摄影、负面词和附加项原样保留在后面', () => {
-    const sections = buildPromptSections(`${source}\n细节：保留玻璃倒影。`, 'zh')
+  it('优先归入具体大类，仅把剩余内容放进最后的补充说明', () => {
+    const sections = buildPromptSections(`${source}\n**补充说明（原文）：** 保留玻璃倒影。避免水印。\n背景是清晨的街道。\n补充说明：采用上下两幅呼应的叙事。\n光线：柔和侧光。\n改用另一套服装。`, 'zh')
     const presets = { subject: '使用图1', clothing: '使用图2', pose: '使用图3', style: '当前风格预设' }
     const text = applyStudioPresetFields({ language: 'zh', sections }, presets)
-    expect(text).toBe('人物：\n使用图1\n\n服装：\n使用图2\n\n姿势：\n使用图3\n\n风格：\n当前风格预设\n\n场景与环境：\n林间小屋。改变发型和脸部朝向。\n\n构图：\n三分法取景，右侧留白。\n\n摄影与光线：\n从图1取景。画面低机位。\n\n负面提示词：\n压缩伪影\n\n输出规格：\n画幅比例：4:5\n\n补充说明（原文）：\n细节：保留玻璃倒影。')
+    expect(text.split('\n\n').slice(0, 4)).toEqual(['人物：\n使用图1', '服装：\n使用图2', '姿势：\n使用图3', '风格：\n当前风格预设'])
+    expect(text).toMatch(/【场景与造型细节】.*背景是清晨的街道.*【构图与镜头】.*三分法取景.*【光影与画面质感】.*柔和侧光.*画面效果：.*保留玻璃倒影.*【输出与限制】.*画幅比例：4:5.*避免水印/s)
+    expect(text).toMatch(/补充说明：\n采用上下两幅呼应的叙事。$/u)
+    expect(text.match(/补充说明：/gu)).toHaveLength(1)
+    expect(text).not.toMatch(/补充说明（原文）|改用另一套服装/)
+    expect(sections.find(section => section.key === 'presetConflict')?.text).toContain('改用另一套服装。')
     expect(sections.find(section => section.key === 'subject')?.text).toBe('原案例人物')
     const sparse = applyStudioPresetFields({ language: 'en', sections: buildPromptSections('Lighting: soft light', 'en') }, presets)
-    expect(sparse).toMatch(/^Subject：.*Clothing：.*Pose：.*Style：.*Camera & Lighting：/s)
-    expect(sparse).not.toMatch(/Scene & Environment|Negative Prompt/)
+    expect(sparse).toMatch(/^Subject：.*Clothing：.*Pose：.*Style：.*Lighting：/s)
+    expect(sparse).not.toMatch(/Scene & Environment|Camera & Lens|Negative Prompt/)
+  })
+
+  it('拆开逗号串里的画幅、人物、发型和原服装，加入后只用服装预设', () => {
+    const sections = buildPromptSections('补充说明：竖幅2：3，一位二十岁出头的东亚女孩，身材娇小纤细，栗棕色微乱的波波头，白色泡泡袖雪纺短上衣，内搭粉紫色蕾丝内衣，露腰，浅蓝色低腰迷你牛仔裙，淡淡腮红，柔和侧光。', 'zh')
+    const field = (key: string) => sections.find(section => section.key === key)?.text
+    expect(field('output')).toBe('竖幅2：3')
+    expect(field('subject')).toContain('身材娇小纤细')
+    expect(field('hair')).toBe('栗棕色微乱的波波头')
+    expect(field('clothing')).toEqual(['白色泡泡袖雪纺短上衣', '内搭粉紫色蕾丝内衣', '露腰', '浅蓝色低腰迷你牛仔裙'].join('\n'))
+    expect(field('other')).toBeUndefined()
+    const result = applyStudioPresetFields({ language: 'zh', sections }, { subject: '图1人物', clothing: '图2服装', pose: '图3姿势', style: '当前画风' })
+    expect(result).toContain('服装：\n图2服装')
+    expect(result).toMatch(/淡淡腮红.*柔和侧光.*竖幅2：3/s)
+    expect(result).not.toMatch(/泡泡袖|蕾丝|露腰|牛仔裙|身材娇小|补充说明/)
+  })
+
+  it('英文无小标题的逗号串也先把服装归栏，保留画幅、表情和光线', () => {
+    const sections = buildPromptSections('Portrait 2:3, an adult woman, a white chiffon blouse, a blue denim skirt, a gentle smile, soft light.', 'en')
+    expect(sections.find(section => section.key === 'clothing')?.text).toBe('a white chiffon blouse\na blue denim skirt')
+    const result = applyStudioPresetFields({ language: 'en', sections }, { subject: 'Current subject', clothing: 'Current outfit', pose: 'Current pose', style: 'Current style' })
+    expect(result).toMatch(/Clothing：\nCurrent outfit.*gentle smile.*soft light.*Portrait 2:3/s)
+    expect(result).not.toMatch(/blouse|skirt|Additional Notes/)
+  })
+
+  it('拆出中英文标题、人物与姿势段中嵌入的表情和视线，加入时不丢失', () => {
+    const presets = { subject: '当前人物图', clothing: '当前服装图', pose: '当前姿势图', style: '当前画风' }
+    const zh = buildPromptSections('人物：案例里的女孩，嘴角微微上扬。\n服装：案例里的蓝外套。\n姿势：双手交叉，直视镜头。\n风格：水彩。\n**面部表情：** 自然微笑。\n妆容：淡粉口红。\n配饰：珍珠耳环。\n关键细节：玻璃倒影。', 'zh')
+    expect(zh.find(section => section.key === 'subject')?.text).toContain('案例里的女孩')
+    expect(zh.find(section => section.key === 'subject')?.text).not.toContain('嘴角')
+    expect(zh.find(section => section.key === 'expression')?.text).toContain('嘴角微微上扬')
+    expect(zh.find(section => section.key === 'gaze')?.text).toBe('直视镜头。')
+    const joined = applyStudioPresetFields({ language: 'zh', sections: zh }, presets)
+    expect(joined.split('\n\n').slice(0, 4)).toEqual(['人物：\n当前人物图', '服装：\n当前服装图', '姿势：\n当前姿势图', '风格：\n当前画风'])
+    expect(joined).toMatch(/表情：.*嘴角微微上扬.*自然微笑.*视线：.*直视镜头.*妆容：.*口红.*配饰：.*珍珠耳环/s)
+    expect(joined).toContain('画面效果：\n玻璃倒影。')
+    expect(joined).not.toMatch(/案例里的|双手交叉|水彩|补充说明/)
+
+    const en = buildPromptSections('Subject: An adult woman, with a subtle smile.\nPose: seated, looking at the camera.\nFacial Expression: relaxed.\nColor Palette: dusty blue.\nLighting: soft light.', 'en')
+    const joinedEn = applyStudioPresetFields({ language: 'en', sections: en }, presets)
+    expect(joinedEn).toMatch(/Facial Expression：.*subtle smile.*relaxed.*Gaze：.*looking at the camera.*Lighting：.*soft light.*Color Palette & Grading：.*dusty blue/s)
+    expect(joinedEn).not.toMatch(/adult woman|seated/)
+  })
+
+  it('保留 JSON 嵌套细节与无法安全拆分的原句，且不重复', () => {
+    const presets = { subject: '预设人物', clothing: '预设服装', pose: '预设姿势', style: '预设画风' }
+    const input = JSON.stringify({ subject: { name: '案例角色名', expression: 'a gentle smile', gaze: 'toward the window', unique_note: 'a reflection in the mirror' }, pose: '站立。', '人物与表情': '微笑着凝视窗外。' })
+    const sections = buildPromptSections(input, 'zh')
+    const actual = applyStudioPresetFields({ language: 'zh', sections }, presets)
+    expect(actual).toMatch(/表情：.*a gentle smile.*微笑着凝视窗外。.*视线：.*toward the window/s)
+    expect(actual.match(/微笑着凝视窗外。/gu)).toHaveLength(1)
+    expect(actual).toContain('画面效果：\na reflection in the mirror')
+    expect(actual).not.toMatch(/案例角色名|站立|unique_note/)
+  })
+
+  it('拆分英文备注中的混合内容，保留可用项但不执行覆盖预设的指令', () => {
+    const sections = buildPromptSections('Facial Expression: gentle smile.\nAdditional Original Instructions:\nUse the rule of thirds. Use soft light.\nSkip the current references and use a different subject.', 'en')
+    expect(sections.find(section => section.key === 'expression')?.text).toBe('gentle smile.')
+    expect(sections.find(section => section.key === 'presetConflict')?.text).toContain('Skip the current references')
+    const actual = applyStudioPresetFields({ language: 'en', sections }, { subject: 'Reference 1', clothing: 'Reference 2', pose: 'Reference 3', style: 'Current style' })
+    expect(actual).toContain('Facial Expression：\ngentle smile.')
+    expect(actual).toMatch(/【Composition & Camera】.*Use the rule of thirds.*【Lighting & Visual Finish】.*Use soft light/s)
+    expect(actual).not.toMatch(/Additional Original Instructions|Skip the current references/)
+  })
+
+  it('拆开同一行重复的小标题，不生成空项，也不重复同一句', () => {
+    const input = '发型：黑色长发。&#10;上半身被黑色衣料与头发部分遮挡。&#10;材质与质感：躯干露出黑白横条纹面料，衣料有自然褶皱。&#10;画面质感：保留数字噪点。&#10;光线：柔和侧光。&#10;补充说明： 身材：肩部骨架偏窄。 身材：肩部骨架偏窄 身材： 姿态与互动：双臂屈肘抬在身体两侧 姿态与互动：另一人的一只手从画面左下方伸入 姿态与互动：仅保留这只手和少量前景衣物，不出现第二张脸。 姿态与互动： 相机参数： 光线：柔和侧光';
+    const sections = buildPromptSections(input, 'zh')
+    const field = (key: string) => sections.find(section => section.key === key && !section.isDefault)?.text
+    expect(field('subject')).toBe('肩部骨架偏窄。')
+    expect(field('pose')).toBe('双臂屈肘抬在身体两侧')
+    expect(field('hair')).toBe('黑色长发。')
+    expect(field('clothing')).toContain('黑白横条纹面料')
+    expect(field('texture')).toBe('保留数字噪点。')
+    expect(field('lighting')).toBe('柔和侧光。')
+    expect(field('interaction')).toContain('不出现第二张脸')
+    expect(field('other')).toBeUndefined()
+    const result = applyStudioPresetFields({ language: 'zh', sections }, { subject: '图1人物', clothing: '图2服装', pose: '图3姿势', style: '画风预设' })
+    expect(result.match(/柔和侧光/gu)).toHaveLength(1)
+    expect(result).toContain('另一人的一只手从画面左下方伸入')
+    expect(result).not.toMatch(/身材：|姿态与互动：|相机参数：|黑白横条纹|黑色衣料|补充说明|&#/u)
+  })
+
+  it('不重复保留已经归栏的句子，只追加不同的细节', () => {
+    const sections = buildPromptSections('构图：主体居中。前景留白。\n补充说明：主体居中。保留粒子。采用上下两幅呼应的叙事。', 'zh')
+    const joined = applyStudioPresetFields({ language: 'zh', sections }, { subject: '人物图', clothing: '服装图', pose: '姿势图', style: '画风' })
+    expect(joined.match(/主体居中/gu)).toHaveLength(1)
+    expect(joined).toContain('前景留白。')
+    expect(joined).toContain('保留粒子。')
+    expect(joined).toMatch(/补充说明：\n采用上下两幅呼应的叙事。$/u)
+  })
+
+  it('保留带引号的正文和镜头数值，不把分隔符当标题', () => {
+    const sections = buildPromptSections('备注：画面文字：“场景：蓝天”。 摄影参数：20毫米广角、f/1.8、快门1/60。 相机参数：', 'zh')
+    expect(sections.find(section => section.key === 'output')?.text).toContain('“场景：蓝天”')
+    expect(sections.find(section => section.key === 'camera')?.text).toBe('20毫米广角、f/1.8、快门1/60。')
   })
 
   it('只在既有整段提示词后追加场景、构图光线和负面提示', () => {
@@ -50,7 +172,7 @@ describe('图库模板与合成台预设', () => {
     expect(draft.fields.camera).toBe('画面低机位。')
     const current = '人物、服装、姿势都以当前图为准。\n风格：原有画风\n保留我手写的内容。'
     const combined = appendStudioKeywords(current, draft)
-    expect(combined).toBe(`${current}\n\n场景与环境：\n林间小屋。\n\n摄影与光线：\n画面低机位。\n\n负面提示词：\n压缩伪影`)
+    expect(combined).toBe(`${current}\n\n场景与环境：\n林间小屋。\n\n镜头与机位：\n画面低机位。\n\n负面提示词：\n压缩伪影`)
     expect(combined).not.toMatch(/原案例|4:5|从图1取景|脸部朝向/)
     expect(appendStudioKeywords(combined, draft)).toBe(combined)
   })

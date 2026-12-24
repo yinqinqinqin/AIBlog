@@ -1,8 +1,8 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { TagIcon } from 'lucide-react'
+import { ShuffleIcon, TagIcon } from 'lucide-react'
 import { normalizePromptTags, suggestedPromptTags } from '@/lib/promptTags'
-import { buildPromptSections, formatPromptSections, type StudioTemplate } from '@/lib/promptTemplate'
+import { buildPromptSections, formatPromptSections, groupPromptSections, type StudioTemplate } from '@/lib/promptTemplate'
 import { toast } from '@/lib/notifications'
 import { useStudio } from '@/store/studioStore'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -11,43 +11,20 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Section } from '@/components/common/FormSection'
 import { idbRead, idbWrite } from '@/lib/idbStorage'
-import { galleryImage, PromptPreview, type PreviewSource } from '@/components/common/PromptPreview'
+import { PromptPreview, type PreviewSource } from '@/components/common/PromptPreview'
 
 export const Route = createFileRoute('/collection')({ staticData: { title: '提示词库' }, component: Collection })
 type Source = PreviewSource
 type Entry = { text: string; language: string; media: string; model: string; sources: Source[] }
-type PromptCase = { id: string; title: string; sources: Source[]; prompts: Entry[]; search: string }
+type PromptCase = { id: string; title: string; sources: Source[]; prompts: Entry[] }
+// Preserve existing browser libraries even though importing is no longer exposed in the UI.
 const storageKey = 'private-prompt-inbox-v1'
 const tagsStorageKey = 'private-prompt-case-tags-v1'
 type SavedTags = Record<string, string[]>
 const pageSize = 20
 const identity = (text: string) => text.normalize('NFC').trim().replace(/\s+/gu, ' ')
-const http = (v: unknown) => typeof v === 'string' && /^https?:\/\//i.test(v) ? v : ''
 const labels: Record<string, string> = { zh: '中文', en: '英文' }
 const rank = (language: string) => language === 'zh' ? 0 : language === 'en' ? 1 : 2
-
-function merge(existing: Entry[], incoming: unknown) {
-  if (!Array.isArray(incoming)) throw Error('请选择说明中的 JSON 数组。')
-  const records = new Map(existing.map(e => [identity(e.text), { ...e, sources: [...e.sources] }]))
-  for (const e of incoming) {
-    if (!e || typeof e.text !== 'string' || !e.text.trim() || !Array.isArray(e.sources)) throw Error('文件中有无正文或无来源的记录，未保存。')
-    const k = identity(e.text)
-    const entry = records.get(k) ?? { text: e.text.trim(), language: String(e.language || '未标注'), media: e.media === 'video' ? 'video' : 'image', model: String(e.model || ''), sources: [] as Source[] }
-    for (const s of e.sources) {
-      const url = http(s?.url)
-      if (!url) continue
-      const prior = entry.sources.find(o => o.url === url)
-      const cover = galleryImage(s.cover) || prior?.cover || ''
-      const images = [...new Set<string>([...(prior?.images || []), ...(Array.isArray(s.images) ? s.images.map(galleryImage).filter(Boolean) : [])])]
-      const enriched = { title: String(s.title || prior?.title || '未命名'), url, author: String(s.author || prior?.author || ''), original: http(s.original) || prior?.original || '', cover, images }
-      if (prior) entry.sources[entry.sources.indexOf(prior)] = enriched
-      else entry.sources.push(enriched)
-    }
-    if (!entry.sources.length) throw Error('缺少有效来源链接，未保存。')
-    records.set(k, entry)
-  }
-  return [...records.values()]
-}
 
 function groupCases(entries: Entry[]): PromptCase[] {
   const bySource = new Map<string, { source: Source; prompts: Entry[] }>()
@@ -68,12 +45,9 @@ function groupCases(entries: Entry[]): PromptCase[] {
     const signature = JSON.stringify(prompts.map(p => JSON.stringify([p.language, p.media, identity(p.text)])).sort())
     const existing = byVersions.get(signature)
     if (existing) existing.sources.push(source)
-    else byVersions.set(signature, { id: source.url, title: source.title, sources: [source], prompts: prompts.sort((a, b) => rank(a.language) - rank(b.language)), search: '' })
+    else byVersions.set(signature, { id: source.url, title: source.title, sources: [source], prompts: prompts.sort((a, b) => rank(a.language) - rank(b.language)) })
   }
-  return [...byVersions.values()].map(item => ({
-    ...item,
-    search: [...item.sources.flatMap(s => [s.title, s.author]), ...item.prompts.flatMap(p => [p.text, p.model])].join('\n').toLowerCase(),
-  }))
+  return [...byVersions.values()]
 }
 
 type JoinFromCard = (template: StudioTemplate, anchor: HTMLButtonElement) => void
@@ -98,12 +72,15 @@ function PromptCodeBox({ label, entry, preset, anchorId, onJoin }: { label: stri
       </div>
       {entry ? (
         <div tabIndex={0} aria-label={`${label}提示词模板`} className="h-44 space-y-2 overflow-auto px-2.5 py-2 text-xs leading-relaxed [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:-outline-offset-2">
-          {sections.map(section => <div key={section.key} className="border-b border-border/60 pb-1.5 last:border-b-0">
-            <div className="mb-0.5 flex items-baseline gap-1.5">
-              <strong>{section.label}</strong>
-              {section.isDefault && <span className="text-[10px] text-muted-foreground">预设补全</span>}
-            </div>
-            <pre className="whitespace-pre-wrap"><code>{section.text}</code></pre>
+          {groupPromptSections(sections, entry.language).map(group => <div key={group.label} className="space-y-2 border-b border-border pb-2 last:border-b-0">
+            {group.label && <h3 className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">{group.label}</h3>}
+            {group.sections.map(section => <div key={section.key} className="border-b border-border/60 pb-1.5 last:border-b-0">
+              <div className="mb-0.5 flex items-baseline gap-1.5">
+                <strong>{section.label}</strong>
+                {section.isDefault && <span className="text-[10px] text-muted-foreground">预设补全</span>}
+              </div>
+              <pre className="whitespace-pre-wrap"><code>{section.text}</code></pre>
+            </div>)}
           </div>)}
         </div>
       ) : <p className="flex h-44 items-center px-2.5 text-xs text-muted-foreground">原案例未提供{label}版</p>}
@@ -118,14 +95,12 @@ function TagEditor({ tags, automatic, options, title, onSave }: {
 }) {
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
-  const [search, setSearch] = useState('')
   const [input, setInput] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const automaticKeys = new Set(automatic.map(tagKey))
   const selectedKeys = new Set(selected.map(tagKey))
   const choices = [...new Map([...options, ...selected].filter(tag => tag !== '待分类' && !automaticKeys.has(tagKey(tag))).map(tag => [tagKey(tag), tag])).values()]
-    .filter(tag => tagKey(tag).includes(tagKey(search.trim())))
 
   function toggleTag(tag: string) {
     setError('')
@@ -141,7 +116,7 @@ function TagEditor({ tags, automatic, options, title, onSave }: {
 
   return <Dialog open={open} onOpenChange={next => {
     if (saving) return
-    if (next) { setSelected(tags); setInput(''); setSearch(''); setError('') }
+    if (next) { setSelected(tags); setInput(''); setError('') }
     setOpen(next)
   }}>
     <DialogTrigger asChild><Button variant="outline" size="sm" className="h-7 px-2 text-xs" aria-label={`选择标签：${title}`}><TagIcon className="size-3.5" />选标签</Button></DialogTrigger>
@@ -164,9 +139,8 @@ function TagEditor({ tags, automatic, options, title, onSave }: {
           <span className="text-xs font-medium">已选 {selected.length} / 10</span>
           {selected.map(tag => <button key={tagKey(tag)} type="button" className="rounded-full border bg-muted px-2 py-0.5 text-xs" disabled={saving} aria-label={`移除标签：${tag}`} onClick={() => toggleTag(tag)}>{tag} ×</button>)}
         </div>
-        <Input aria-label="搜索可选标签" placeholder="搜索已有标签" value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.preventDefault() }} />
         <div className="flex max-h-36 flex-wrap content-start gap-1.5 overflow-y-auto rounded-lg border p-2" role="group" aria-label="可选标签">
-          {choices.length ? choices.map(tag => <Button key={tagKey(tag)} type="button" size="sm" className="h-7 rounded-full px-2.5 text-xs" variant={selectedKeys.has(tagKey(tag)) ? 'default' : 'outline'} aria-pressed={selectedKeys.has(tagKey(tag))} disabled={saving} onClick={() => toggleTag(tag)}>{tag}</Button>) : <p className="px-1 py-1 text-xs text-muted-foreground">没有匹配的标签，可在下方新建。</p>}
+          {choices.length ? choices.map(tag => <Button key={tagKey(tag)} type="button" size="sm" className="h-7 rounded-full px-2.5 text-xs" variant={selectedKeys.has(tagKey(tag)) ? 'default' : 'outline'} aria-pressed={selectedKeys.has(tagKey(tag))} disabled={saving} onClick={() => toggleTag(tag)}>{tag}</Button>) : <p className="px-1 py-1 text-xs text-muted-foreground">暂无可选标签，可在下方新建。</p>}
         </div>
         <div className="flex items-center gap-2">
           <Input aria-label="新建标签" placeholder="新标签，可用逗号分隔" value={input} onChange={e => setInput(e.target.value)} disabled={saving} />
@@ -240,15 +214,26 @@ function CollectionPagination({ page, pages, position, onPage }: { page: number;
   </nav>
 }
 
+function shuffleCases<T>(items: readonly T[], seed: number): T[] {
+  const shuffled = [...items]
+  // Replay the same order when returning from the studio or changing pages.
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    seed = (seed + 0x6d2b79f5) | 0
+    let value = Math.imul(seed ^ (seed >>> 15), seed | 1)
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
+    const j = Math.floor(((value ^ (value >>> 14)) >>> 0) / 0x100000000 * (i + 1))
+    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  }
+  return shuffled
+}
+
 function Collection() {
   const { apiConfig, joinKeywords, collectionReturnPoint, setCollectionReturnPoint } = useStudio()
   const returnPoint = useRef(collectionReturnPoint)
   const navigate = useNavigate()
   const [entries, setEntries] = useState<Entry[]>([])
-  const [query, setQuery] = useState(collectionReturnPoint?.query ?? '')
-  const [lang, setLang] = useState(collectionReturnPoint?.lang ?? '')
-  const [media, setMedia] = useState(collectionReturnPoint?.media ?? '')
   const [activeTag, setActiveTag] = useState(collectionReturnPoint?.activeTag ?? '')
+  const [shuffleSeed, setShuffleSeed] = useState<number | null>(collectionReturnPoint?.shuffleSeed ?? null)
   const [customTags, setCustomTags] = useState<SavedTags>({})
   const savedTags = useRef<SavedTags>({})
   const resultHeading = useRef<HTMLParagraphElement>(null)
@@ -269,9 +254,9 @@ function Collection() {
     return () => { active = false }
   }, [])
   const handleJoin: JoinFromCard = (template, anchor) => {
-    setCollectionReturnPoint({ query, lang, media, activeTag, page: currentPage, anchorId: anchor.id, anchorTop: anchor.getBoundingClientRect().top, scrollY: window.scrollY })
+    setCollectionReturnPoint({ activeTag, shuffleSeed, page: currentPage, anchorId: anchor.id, anchorTop: anchor.getBoundingClientRect().top, scrollY: window.scrollY })
     joinKeywords(template)
-    toast.success('已加入本次模板：前四项使用预设，其余已有内容保留。')
+    toast.success('已加入关键词：有参考图的槽位使用预设，空槽位保留卡片原文。')
     void navigate({ to: '/studio', hash: 'studio-prompt' })
   }
   const cases = useMemo(() => groupCases(entries).map(item => {
@@ -287,10 +272,8 @@ function Collection() {
   }, [cases])
   const tagOptions = useMemo(() => [...tagCounts.keys()].sort((a, b) => a.localeCompare(b, 'zh-CN')), [tagCounts])
   const quickTags = useMemo(() => [...tagCounts].filter(([tag]) => tag !== '待分类').sort((a, b) => b[1] - a[1]).slice(0, 8).map(([tag]) => tag), [tagCounts])
-  const result = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return cases.filter(c => (!activeTag || c.tags.includes(activeTag)) && c.prompts.some(p => (!media || p.media === media) && (!lang || p.language === lang)) && (!q || c.search.includes(q) || c.tags.some(tag => tag.toLowerCase().includes(q))))
-  }, [cases, query, lang, media, activeTag])
+  const orderedCases = useMemo(() => shuffleSeed === null ? cases : shuffleCases(cases, shuffleSeed), [cases, shuffleSeed])
+  const result = useMemo(() => activeTag ? orderedCases.filter(item => item.tags.includes(activeTag)) : orderedCases, [orderedCases, activeTag])
   const pages = Math.ceil(result.length / pageSize)
   const currentPage = Math.min(page, Math.max(0, pages - 1))
   useEffect(() => {
@@ -328,49 +311,35 @@ function Collection() {
   useEffect(() => {
     if (activeTag && !busy && !tagOptions.includes(activeTag)) { setActiveTag(''); setPage(0) }
   }, [activeTag, tagOptions, busy])
-  const languages = useMemo(() => [...new Set(entries.map(e => e.language))].sort((a, b) => rank(a) - rank(b)), [entries])
   return (
     <>
       <PageHeader title="提示词库" />
-      <Section title="我的浏览器资料库" desc="模板保留中英文原有关键词，可直接复制。「加入关键词」会用合成台预设填好人物、服装、姿势、风格，其余有内容的项接在后面。" className="@lg/section:grid-cols-1">
-        <div className="flex flex-wrap gap-2">
-          <Input className="max-w-md" aria-label="搜索提示词" placeholder="搜索中文、英文、标题、作者或模型" value={query} onChange={e => { setQuery(e.target.value); setPage(0) }} />
-          <select className="h-9 rounded-md border bg-background px-2 text-sm" aria-label="筛选包含的语言" value={lang} onChange={e => { setLang(e.target.value); setPage(0) }}>
-            <option value="">全部语言</option>{languages.map(v => <option key={v} value={v}>{labels[v] || v}</option>)}
-          </select>
-          <select className="h-9 rounded-md border bg-background px-2 text-sm" aria-label="类型" value={media} onChange={e => { setMedia(e.target.value); setPage(0) }}>
-            <option value="">图像和视频</option><option value="image">图像</option><option value="video">视频</option>
-          </select>
-          <select className="h-9 max-w-44 rounded-md border bg-background px-2 text-sm" aria-label="按标签筛选" value={activeTag} onChange={e => { setActiveTag(e.target.value); setPage(0) }}>
+      <Section title="标签筛选" className="@lg/section:grid-cols-1" actions={<>
+        <Button type="button" size="sm" variant="outline" disabled={busy || result.length < 2} onClick={() => {
+          setShuffleSeed(previous => {
+            const seed = Math.floor(Math.random() * 0x100000000)
+            return seed === previous ? (seed + 1) >>> 0 : seed
+          })
+          setPage(0)
+        }}><ShuffleIcon aria-hidden="true" className="size-3.5" />随机排序</Button>
+        {shuffleSeed !== null && <Button type="button" size="sm" variant="ghost" onClick={() => { setShuffleSeed(null); setPage(0) }}>恢复原顺序</Button>}
+      </>}>
+        <div className="flex flex-wrap items-center gap-2">
+          <select className="h-9 max-w-52 rounded-md border bg-background px-2 text-sm" aria-label="按标签筛选" value={activeTag} disabled={busy || !tagOptions.length} onChange={e => { setActiveTag(e.target.value); setPage(0) }}>
             <option value="">全部标签</option>{tagOptions.map(tag => <option key={tag} value={tag}>{tag}（{tagCounts.get(tag)}）</option>)}
           </select>
+          {quickTags.length > 0 && <div className="flex flex-wrap items-center gap-1.5" aria-label="常用标签筛选">
+            {quickTags.map(tag => <Button key={tag} type="button" size="sm" className="h-7 rounded-full px-2.5 text-xs" variant={activeTag === tag ? 'default' : 'outline'} aria-pressed={activeTag === tag} onClick={() => { setActiveTag(activeTag === tag ? '' : tag); setPage(0) }}>{tag}</Button>)}
+          </div>}
         </div>
-        {quickTags.length > 0 && <div className="flex flex-wrap items-center gap-1.5" aria-label="常用标签筛选">
-          <span className="mr-1 text-xs text-muted-foreground">常用标签</span>
-          {quickTags.map(tag => <Button key={tag} type="button" size="sm" className="h-7 rounded-full px-2.5 text-xs" variant={activeTag === tag ? 'default' : 'outline'} aria-pressed={activeTag === tag} onClick={() => { setActiveTag(activeTag === tag ? '' : tag); setPage(0) }}>{tag}</Button>)}
-        </div>}
-        <details className="text-sm text-muted-foreground" open={!busy && entries.length === 0 ? true : undefined}>
-          <summary className="cursor-pointer">导入本地资料</summary>
-          <p className="my-2">选择整理包，重复内容会自动合并。资料保存在当前浏览器。</p>
-          <Input aria-label="导入整理文件" disabled={busy} type="file" accept=".json,application/json" onChange={async e => {
-            const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''
-            if (!file) return
-            setBusy(true)
-            try {
-              const next = merge(entries, JSON.parse(await file.text()))
-              await idbWrite(storageKey, next)
-              setEntries(next); setPage(0); setMessage(`新增 ${next.length - entries.length} 条正文，已保存在当前浏览器。`)
-            } catch (err) { setMessage(err instanceof Error ? err.message : '导入失败，原资料未更改。') }
-            finally { setBusy(false) }
-          }} />
-        </details>
-        <p role="status" className="text-xs text-muted-foreground">{busy ? '读取中…' : message || `本地共 ${cases.length} 个案例，${entries.length} 条正文`}</p>
+        {(busy || message) && <p role="status" className="text-xs text-muted-foreground">{busy ? '读取中…' : message}</p>}
       </Section>
       <section aria-label="筛选结果" className="grid gap-3">
         <p ref={resultHeading} tabIndex={-1} className="scroll-mt-20 text-sm text-muted-foreground outline-none">{result.length} 个案例 · 点击封面查看示例大图</p>
         {activeTag && <Button variant="outline" size="sm" className="justify-self-start" onClick={() => pickTag('')}>清除标签筛选：{activeTag}</Button>}
         {pages > 1 && <CollectionPagination page={currentPage} pages={pages} position="顶部翻页" onPage={changePage} />}
-        {!busy && entries.length > 0 && !result.length && <p className="rounded-lg border p-4 text-sm text-muted-foreground">没有符合条件的案例，可以换个标签或关键词。</p>}
+        {!busy && cases.length === 0 && !message && <p className="rounded-lg border p-4 text-sm text-muted-foreground">当前浏览器暂无提示词案例。</p>}
+        {!busy && cases.length > 0 && !result.length && <p className="rounded-lg border p-4 text-sm text-muted-foreground">没有符合条件的案例，可以换个标签。</p>}
         <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,385px),1fr))]">
           {result.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(item => <CaseCard key={item.id} item={item} tags={item.tags} customTags={customTags[item.id] || []} options={tagOptions} activeTag={activeTag} preset={apiConfig.stylePreset} onJoin={handleJoin} onTag={pickTag} onSaveTags={tags => saveCaseTags(item.id, tags)} />)}
         </div>

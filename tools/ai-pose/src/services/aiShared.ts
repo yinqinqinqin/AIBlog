@@ -212,16 +212,17 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
   let costumeIdx = 0
 
   workflowImages.filter((image) => image.role === 'character_sheet').forEach(() => {
-    clauses.push('• 角色设定参考：提供的设定集展示同一角色的多个视角与细节，不是多个不同人物。保持角色的脸型、五官、发型、发色、肤色及服装配饰一致；只把它作为角色参考，成品布局遵循当前工作流的输出设置。')
+    clauses.push(referenceOnly
+      ? '• 角色设定参考：提供的设定集展示同一角色的多个视角。只参考脸型、五官、发型、发色与肤色，不沿用它的服装或版面。'
+      : '• 角色设定参考：提供的设定集展示同一角色的多个视角与细节，不是多个不同人物。保持角色的脸型、五官、发型、发色、肤色及服装配饰一致；只把它作为角色参考，成品布局遵循当前工作流的输出设置。')
     idx++
   })
 
   if (active.character) {
     characterIdx = idx
     const charName = active.character.source === 'upload' ? '' : `（${active.character.姓名} · ${active.character.标题}）`
-    const localOutfit = active.costume ? '服装跟随所选服装参考图。' : '服装和配饰沿用这张角色卡。'
     if (referenceOnly) {
-      clauses.push(`• 人物：图${idx}是同一位角色的设定卡${charName}。保持脸型、五官、发型、肤色及身形一致。${localOutfit}只参考人物本身，不照搬参考图的版面。`)
+      clauses.push(`• 人物：图${idx}是同一位角色的设定卡${charName}。保持脸型、五官、发型、肤色及身形一致。只参考人物本身，不照搬参考图的服装或版面。`)
     } else if (active.costume) {
       clauses.push(
         `• 角色设定卡：图${idx}是一张同一位角色的设定参考卡${charName}（包含多视角三视图与细节，不是多个人物）。请严格保持该角色的脸型、五官、发型、发色、肤色与身材比例一致；服装改穿下方服装参考图中的整套穿搭；不要复制角色卡的网格排版、边框或文字标签，仅生成单张完整成图。`
@@ -240,7 +241,7 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
         ? active.portrait.标题
         : active.portrait.发长
     const skin = `人物的肤色必须与图${idx}人物一致，所有裸露皮肤（包括服装镂空处露出的皮肤）必须与脸部肤色统一，统一后的肤色与质感按风格要求呈现。`
-    const outfit = active.costume ? '' : `保留图${idx}人物原有可见服装与配饰，不复制姿势参考图的服装或白模外观。`
+    const outfit = referenceOnly || active.costume ? '' : `保留图${idx}人物原有可见服装与配饰，不复制姿势参考图的服装或白模外观。`
     clauses.push(
       active.portrait.source === 'upload'
         ? `• 人物：图${idx}中的人物，保持其脸型、五官、发型和发色一致。${skin}${outfit}`
@@ -260,7 +261,7 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
   if (active.pose) {
     const wear = costumeIdx
       ? `，穿着图${costumeIdx}的服装`
-      : characterIdx
+      : !referenceOnly && characterIdx
         ? `，穿着图${characterIdx}角色设定卡中的完整服装与配饰`
         : ''
     const body = isPhoto && !referenceOnly
@@ -308,16 +309,13 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
 
 export function studioTemplatePresetText(recipe: RecipeState, preset: string, workflowImages: ExtraReferenceImage[], language: string) {
   const zh = language === 'zh'
-  const active = effectiveRecipe(recipe)
   const lines = buildRecipePrompt(recipe, preset, workflowImages, true).split('\n')
   const field = (label: string) => lines.find(line => line.startsWith(`• ${label}：`))?.slice(label.length + 3)
-  const style = Object.hasOwn(STYLE_PRESETS, preset) ? STYLE_PRESETS[preset] : STYLE_PRESETS.realistic
+  const style = Object.prototype.hasOwnProperty.call(STYLE_PRESETS, preset) ? STYLE_PRESETS[preset] : STYLE_PRESETS.realistic
   return {
-    subject: field('人物') ?? field('角色设定参考') ?? (zh ? '未选择人物参考图，不额外指定人物。' : 'No subject reference selected; leave the subject unspecified.'),
-    clothing: field('服装') ?? (active.character || active.portrait
-      ? (zh ? '沿用人物参考图中的服装和配饰。' : 'Keep the outfit and accessories from the subject reference.')
-      : (zh ? '未选择服装参考图，不额外指定服装。' : 'No clothing reference selected; leave clothing unspecified.')),
-    pose: field('姿势') ?? (zh ? '未选择姿势参考图，不额外指定动作。' : 'No pose reference selected; leave the pose unspecified.'),
+    subject: field('人物') ?? field('角色设定参考'),
+    clothing: field('服装'),
+    pose: field('姿势'),
     style: style.prompt || (zh ? '不加画风预设，沿用参考图的风格。' : 'No style preset; follow the style of the references.'),
   }
 }

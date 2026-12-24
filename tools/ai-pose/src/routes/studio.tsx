@@ -838,7 +838,7 @@ function StudioPage() {
           <div id="studio-prompt" className="scroll-mt-20">
             <Section
               title={t('3. 提示词 (Prompt)')}
-              desc="可直接编辑整段提示词。「加入关键词」会替换当前草稿：开头四项使用当前预设，模板里其余已有内容接在后面。"
+              desc="可直接编辑整段提示词。「加入关键词」会替换当前草稿：有参考图的槽位使用预设，空槽位保留卡片原文，画风仍用当前预设。"
               className="@lg/section:grid-cols-1"
               actions={
                 <div className="flex items-center gap-1.5">

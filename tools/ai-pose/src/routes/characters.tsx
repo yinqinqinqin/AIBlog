@@ -10,7 +10,6 @@ import {
   DownloadIcon,
   PlusIcon,
   RotateCcwIcon,
-  SearchIcon,
   ShuffleIcon,
   SparklesIcon,
 } from 'lucide-react'
@@ -22,13 +21,11 @@ import { ZoomViewport } from '@/components/common/ZoomViewport'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   characterHair,
   characterName,
-  characterSearchText,
   characterSummary,
   characterTitle,
   t,
@@ -53,7 +50,6 @@ function CharactersPage() {
   const [category, setCategory] = useState('')
   const [styleFilter, setStyleFilter] = useState('all')
   const [genderFilter, setGenderFilter] = useState('all')
-  const [query, setQuery] = useState('')
   const [shuffleSeed, setShuffleSeed] = useState(0)
   const [shown, setShown] = useState(36)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
@@ -66,14 +62,11 @@ function CharactersPage() {
     return [...counts.entries()]
   }, [characters])
 
-  const q = query.trim().toLowerCase()
-
   const filtered = useMemo(() => {
     const base = characters.filter((item) => {
       if (category && item.分类 !== category) return false
       if (styleFilter !== 'all' && item.画风 !== styleFilter) return false
       if (genderFilter !== 'all' && item.性别 !== genderFilter) return false
-      if (q && !`${item.检索} ${characterSearchText(item)}`.toLowerCase().includes(q)) return false
       return true
     })
     if (shuffleSeed === 0) return base
@@ -87,7 +80,7 @@ function CharactersPage() {
       arr[j] = tmp
     }
     return arr
-  }, [characters, category, styleFilter, genderFilter, q, shuffleSeed])
+  }, [characters, category, styleFilter, genderFilter, shuffleSeed])
 
   const currentItem = viewerIndex !== null ? filtered[viewerIndex] : null
 
@@ -111,7 +104,6 @@ function CharactersPage() {
     setCategory('')
     setStyleFilter('all')
     setGenderFilter('all')
-    setQuery('')
     setShuffleSeed(0)
     setShown(36)
   }
@@ -190,21 +182,8 @@ function CharactersPage() {
         ))}
       </div>
 
-      {/* 搜索与画风/性别筛选 */}
-      <div className="grid gap-3 rounded-[22px] bg-muted p-4 @xl/main:grid-cols-2 @3xl/main:grid-cols-[minmax(0,1fr)_160px_140px_auto]">
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              setShown(30)
-            }}
-            placeholder={t('搜索角色姓名、穿搭风格、单品或标签（如：旗袍、小香风、鱼尾礼服、JK、芭蕾）…')}
-            className="bg-background pl-9"
-          />
-        </div>
-
+      {/* 画风与性别筛选 */}
+      <div className="grid items-start gap-3 rounded-[22px] bg-muted p-4 @xl/main:grid-cols-[160px_140px_auto] @xl/main:justify-start">
         <Select
           value={styleFilter}
           onValueChange={(v) => {
@@ -247,7 +226,7 @@ function CharactersPage() {
 
       {/* 角色卡 3:2 宽幅网格 */}
       {filtered.length === 0 ? (
-        <EmptyState title={t('没有找到匹配的角色卡')} description={t('试试更换关键词或重置筛选条件')} />
+        <EmptyState title={t('没有找到匹配的角色卡')} description="试试切换分类或重置筛选条件" />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.slice(0, shown).map((item, idx) => {
