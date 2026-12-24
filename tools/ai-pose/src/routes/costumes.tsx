@@ -38,12 +38,14 @@ export const Route = createFileRoute('/costumes')({
 function CostumeThumbnail({ item, onOpen, picked, onToggle }: { item: CostumeItem; onOpen: () => void; picked: boolean; onToggle: () => void }) {
   const [failed, setFailed] = useState(false)
   const openButton = useRef<HTMLButtonElement>(null)
+  const showId = item.source !== 'open-pose-custom'
+  const label = showId ? item.id : costumeName(item)
   return <div className="relative aspect-2/3 w-full shrink-0 overflow-hidden rounded-2xl bg-background">
-    <button ref={openButton} type="button" aria-label={t('查看 {id} 大图', { id: item.id })} onClick={onOpen} className="relative block h-full w-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+    <button ref={openButton} type="button" aria-label={t('查看 {id} 大图', { id: label })} onClick={onOpen} className="relative block h-full w-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
       {!failed && <img src={referenceImageUrl(item.缩略图)} alt={costumeName(item)} loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-contain transition duration-300 group-hover:scale-105" />}
-      <span className="absolute inset-x-2 top-2 flex items-center justify-between gap-1">
-        <span className="rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">{item.id}</span>
-        <span className="rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-900">{term(item.分类)}</span>
+      <span className="absolute inset-x-2 top-2 flex items-center gap-1">
+        {showId && <span className="rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">{item.id}</span>}
+        <span className="ml-auto rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-900">{term(item.分类)}</span>
       </span>
     </button>
     <button type="button" onClick={onToggle} className={cn(
@@ -55,7 +57,7 @@ function CostumeThumbnail({ item, onOpen, picked, onToggle }: { item: CostumeIte
     </button>
     {failed && <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/90 p-2 text-center">
       <p role="status" className="text-xs text-muted-foreground">{t('图片加载失败')}</p>
-      <Button type="button" variant="outline" className="pointer-events-auto min-h-11" aria-label={t('重新加载 {id} 缩略图', { id: item.id })} onClick={() => { setFailed(false); openButton.current?.focus() }}>{t('重新加载')}</Button>
+      <Button type="button" variant="outline" className="pointer-events-auto min-h-11" aria-label={t('重新加载 {id} 缩略图', { id: label })} onClick={() => { setFailed(false); openButton.current?.focus() }}>{t('重新加载')}</Button>
     </div>}
   </div>
 }
@@ -276,7 +278,7 @@ function CostumesPage() {
                     <DialogHeader>
                       <div className="flex items-center gap-2">
                         <Badge>{term(currentItem.分类)}</Badge>
-                        <Badge variant="outline">{currentItem.id}</Badge>
+                        {currentItem.source !== 'open-pose-custom' && <Badge variant="outline">{currentItem.id}</Badge>}
                       </div>
                       <DialogTitle className="mt-2 text-base leading-snug">{costumeName(currentItem)}</DialogTitle>
                       <p className="text-xs text-muted-foreground">来源：{currentItem.来源 || 'ギア'}</p>
@@ -296,12 +298,12 @@ function CostumesPage() {
 
                     <div>
                       <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted-foreground">
-                        <span>{t('英文 Prompt 词条')}</span>
+                        <span>{currentItem.source === 'open-pose-custom' ? '中文关键词' : t('英文 Prompt 词条')}</span>
                         <button
                           type="button"
                           onClick={() => {
                             void navigator.clipboard.writeText(currentItem.关键词)
-                            toast.success(t('已复制英文服装 Prompt'))
+                            toast.success(currentItem.source === 'open-pose-custom' ? '已复制服装关键词' : t('已复制英文服装 Prompt'))
                           }}
                           className="flex items-center gap-1 text-primary hover:underline"
                         >
@@ -320,7 +322,7 @@ function CostumesPage() {
                       {picked ? <CheckIcon className="size-4" /> : <PlusIcon className="size-4" />}
                       {picked ? t('已在角色配方中（点击移除）') : t('加入角色配方')}
                     </Button>
-                    {!['charadb', 'gia-anime'].includes(currentItem.source || '') && <Button variant="outline" size="sm" asChild>
+                    {!['charadb', 'gia-anime', 'open-pose-custom'].includes(currentItem.source || '') && <Button variant="outline" size="sm" asChild>
                       <a href={referenceImageUrl(currentItem.原图)} download={`${currentItem.id}.webp`}>
                         <DownloadIcon className="size-3.5" />
                         {t('下载高清原图')}

@@ -8,7 +8,7 @@ import { useComfyConnection, type ComfyConnectionState } from './useComfyConnect
 import { idbRead, idbWrite } from '@/lib/idbStorage'
 import { parseParameterWorkflow, workflowIdentity } from '@/lib/comfyWorkflowParameters'
 import { durableImage, snapshotGeneration } from '@/lib/generationSnapshot'
-import { recipeBackup } from '@/lib/recipeImages'
+import { recipeBackup, supportsPoseDepth } from '@/lib/recipeImages'
 import { applyStudioPresetFields, type StudioTemplate } from '@/lib/promptTemplate'
 import { randomSlot, type RandomScope, type ReferencePools, type ReferenceSlot } from '@/lib/randomRecipe'
 import {
@@ -269,7 +269,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const setPoseDepthMode = (val: boolean) => {
     setPoseDepthModeState(val)
     setRecipe((r) => {
-      if (!r.pose || r.pose.source === 'upload' || Boolean(r.pose.useDepth) === val) return r
+      if (!r.pose || !supportsPoseDepth(r.pose) || Boolean(r.pose.useDepth) === val) return r
       return { ...r, pose: { ...r.pose, useDepth: val } }
     })
   }
@@ -311,7 +311,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     toast.success(remove ? t('已移除服装') : t('已选服装：{name}', { name: costumeName(item) }))
   }
   const togglePose = (item: PoseItem) => {
-    const useDepth = item.source === 'upload' ? false : (item.useDepth ?? poseDepthMode)
+    const useDepth = supportsPoseDepth(item) && (item.useDepth ?? poseDepthMode)
     const remove = recipe.pose?.id === item.id && Boolean(recipe.pose?.useDepth) === useDepth
     setRecipe((r) => ({ ...r, pose: remove ? null : { ...item, useDepth } }))
     toast.success(remove ? t('已移除姿势') : t('已选姿势：{name}（{angle}）', { name: poseName(item), angle: `${term(item.角度)}${useDepth ? t(' · 深度图') : ''}` }))
@@ -379,7 +379,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const randomizeRecipe = (pools: { portraits?: PortraitItem[]; costumes?: CostumeItem[]; poses?: PoseItem[] }) => {
     const posePool = pools.poses || []
-    const costumePool = (pools.costumes || []).filter((c) => !c.source && c.一级分类 !== '二次元')
+    const pickedPose = posePool.length ? posePool[Math.floor(Math.random() * posePool.length)] : null
+    const costumePool = (pools.costumes || []).filter((c) => (!c.source || c.source === 'open-pose-custom') && c.一级分类 !== '二次元')
     const portraitPool = pools.portraits || []
 
     setRecipe((prev) => ({
@@ -390,8 +391,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       costume: costumePool.length
         ? costumePool[Math.floor(Math.random() * costumePool.length)]
         : prev.costume,
-      pose: posePool.length
-        ? { ...posePool[Math.floor(Math.random() * posePool.length)], useDepth: poseDepthMode }
+      pose: pickedPose
+        ? { ...pickedPose, useDepth: poseDepthMode && supportsPoseDepth(pickedPose) }
         : prev.pose,
     }))
     toast.success(t('已随机抽取一套角色配方'))

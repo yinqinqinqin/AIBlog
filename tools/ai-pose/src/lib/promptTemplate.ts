@@ -157,6 +157,23 @@ function push(parts: Parts, key: PromptField, value: string) {
   if (!list.includes(clean)) list.push(clean)
 }
 
+// Separate the subject's fixed appearance and body actions from descriptions of how they are filmed.
+const subjectAppearance = /脸型|鹅蛋脸|瓜子脸|圆脸|方脸|五官|鼻梁(?:高|挺|低)|肤色|白皙(?:的)?(?:皮肤|肌肤)|(?:小麦|深褐|古铜|冷白|瓷白)色?皮肤|身材|体型|身形|肤质|骨架|(?:纤细|粗壮|修长|细长)(?:的)?(?:上臂|手臂|手腕|双腿|长腿|四肢|身体)|(?:肩部|肩膀|手腕|上臂|双腿)(?:较|很|略|偏)?(?:纤细|窄|圆润|修长)|(?:身材)?娇小|(?:十|二十|三十|四十|五十|\d{1,2})(?:岁|出头)|(?:一名|一位|一个)(?:[^，。；,;]{0,14})(?:女孩|女人|男子|女生|男生|女性|男性)|\b(?:facial features|face shape|oval face|round face|jawline|skin tone|(?:fair|pale|tan|olive|dark|porcelain) skin|body (?:type|shape|build)|physique|petite|slender (?:build|arms|body)|narrow shoulders|(?:an?|the) (?:[\w-]+ ){0,2}(?:woman|man|girl|boy))\b/iu
+const bodyAction = /抬头|仰头|低头|回眸|回头|扭头|转头|偏头|歪头|侧过头|转身|扭身|后仰|弯腰|俯身|前倾|侧倾|站立|站在|坐在|坐着|侧坐|盘腿|蹲下|跪坐|跪立|侧卧|躺着|单膝|屈膝|屈肘|抬手|举手|抬起(?:双|左|右)?手|(?:双手|双臂|左手|右手|双腿|膝盖|手臂|前臂|手肘|肩部|头部|身体).{0,10}(?:交叉|交叠|抬起|抬高|抬在|张开|托腮|扶脸|弯曲|伸出|伸直|垂在|搭在|撑在|转向|抱住|侧转)|(?:脸部|头部)朝向|\b(?:tilt(?:s|ed|ing)? (?:her |his |the )?head|rais(?:e[sd]?|ing) (?:her |his |the )?head|(?:head|body) (?:tilted|turned)|lean(?:s|ed|ing)? (?:over|forward|back|to)|bend(?:s|ing)? (?:over|forward)|turn(?:s|ed|ing)? (?:around|back|her head|his head)|(?:standing|sitting|seated|kneeling|crouching)|(?:arms?|legs?|elbows?) (?:are )?(?:raised|bent|crossed|extended)|(?:crossed|raised|bent) (?:arms?|legs?|elbows?))\b/iu
+const framedBody = /裁切|入镜|构图|取景|景别|画面(?:边缘|下缘|上缘|上方|下方|底部|中部|下半部|上半部).{0,18}(?:位置|出现|延伸|露出|位于|靠近)|(?:位于|靠近|朝向|出现在|延伸至|占据).{0,10}(?:画面|边缘)|(?:(?:近景|特写|画面).{0,10}(?:展示|呈现|截到)|由.{0,12}以上取景)|\b(?:cropped|cropping|framed|framing|edge of the frame|bottom of the frame|top of the frame|in the (?:top|lower|upper|bottom) half|close[- ]up)\b/iu
+const hairAppearance = /(?:长发|短发|中发|卷发|直发|湿发|波波头|马尾|刘海|发髻|发型|发色|(?:头发|发丝).{0,8}(?:蓬松|凌乱|披散|黑色|金色))|\b(?:hairstyle|hair color|hair colour|(?:black|brown|blonde|long|short|wavy|curly) hair|bangs|ponytails?|braids?|bob haircut|bob cut)\b/iu
+const hairLight = /(?:头发|发丝|刘海).{0,12}(?:高光|边缘光|轮廓光)|(?:高光|边缘光|轮廓光).{0,12}(?:头发|发丝)|\b(?:rim light|highlights?).{0,18}\bhair\b/iu
+
+function subjectOrPose(text: string, context?: PromptField): 'subject' | 'pose' | undefined {
+  if (detailCues.interaction.test(text)) return undefined
+  if (bodyAction.test(text)) return 'pose'
+  if (hasFixedAppearance(text) || !framedBody.test(text) && context === 'hair' && !cues.scene?.test(text) && !cues.camera?.test(text) && !detailCues.lighting.test(text) && !detailCues.expression.test(text) && !detailCues.gaze.test(text) && !garmentCues.test(text)) return 'subject'
+  return undefined
+}
+
+const eyeAppearance = /(?:瞳色|虹膜颜色|(?:灰蓝|棕色|褐色|蓝色|绿色|黑色)(?:的)?(?:虹膜|瞳孔|眼睛)|(?:双眼皮|单眼皮|眼型)|\b(?:eye colou?r|(?:brown|blue|green|hazel|gray|grey) eyes|pointed chin|high cheekbones)\b)/iu
+const hasFixedAppearance = (text: string) => subjectAppearance.test(text) || eyeAppearance.test(text) || hairAppearance.test(text) && !hairLight.test(text)
+
 const clauseStart = /^(?:身穿|穿着|穿戴|服装|穿搭|配饰|鞋袜|坐在|站在|站立|侧卧|回头|转身|抬手|抬头|低头|背景|场景|环境|光线|布光|构图|景深|机位|镜头|画风|色调|避免|不要|禁止|仅参考|保留|(?:wearing|dressed in|sitting|standing|seated|kneeling|looking at|background|backdrop|lighting|framing|composition|camera|avoid|do not|preserve)\b)/iu
 
 // Keep quoted image text and parenthetical qualifiers intact. Only split comma lists at explicit directions.
@@ -196,7 +213,7 @@ function noteUnits(text: string, splitCommas = true): string[] {
     if (splitCommas && /[,，]/u.test(char) && !/^(?:避免|不要|禁止|排除|avoid\b|exclude\b|do not\b|no\b)/iu.test(text.slice(start, i).trim())) {
       const rest = next.trimStart()
       const lead = classifyNote(rest.split(/[,，;；。]/u, 1)[0])
-      boundary = clauseStart.test(rest) || lead !== 'other'
+      boundary = clauseStart.test(rest) || lead !== 'other' || Boolean(subjectOrPose(rest.split(/[,，;；。]/u, 1)[0]))
     }
     if (boundary) {
       result.push(text.slice(start, i + 1))
@@ -396,6 +413,65 @@ function splitSections(text: string): Parts {
   return parts
 }
 
+const exportDetailSplit = /\s+(?:and\s+(?=(?:look\w*|gaz\w*|smil\w*|the camera|soft light|background|her |his |arms? |legs? ))|while\s+(?=(?:look\w*|gaz\w*|smil\w*|lean\w*|tilt\w*|rais\w*|turn\w*|bend\w*))|as\s+(?=(?:she|he)\s+(?:tilts?|raises?|turns?|looks?|gazes?|smiles?|leans?)))|(?<=[\p{Script=Han}])(?:，?并且?|同时)(?=(?:视线|眼神|目光|看向|直视|望向|面带|浅笑|微笑|抬头|仰头|低头|转身|伸手|弯腰|双手|光线|背景|镜头|相机))|(?<=[\p{Script=Han}])(?:向上|向下)?时(?=(?:视线|眼神|目光|看向|直视|望向|面带|浅笑|微笑))/iu
+
+function isolateDirections(body: string): string[] {
+  const lines = body.split('\n').flatMap(line => noteUnits(line))
+  return lines.flatMap(line => {
+    if (!subjectOrPose(line) || /[“”‘’「」『』"()[\]（）【】]/u.test(line)) return [line]
+    const linked = line.split(exportDetailSplit)
+    // “仰头直视镜头” contains a head movement and an independently reusable gaze.
+    return linked.flatMap(unit => unit
+      .split(/(?<=(?:仰头|抬头|低头|回头|扭头|偏头|歪头|转身|俯身|站立|坐着|跪坐))(?=(?:然后|再|并)?(?:直视|看向|看着|望向|注视|凝视|微笑|浅笑))|\s+(?=(?:looking|gazing|staring|glancing)\s+(?:straight|at|into|toward|ahead|up|down)\b)/iu))
+  }).map(unit => unit.trim().replace(/^(?:然后|再|并)(?=(?:直视|看向|看着|望向|注视|凝视|微笑|浅笑))/u, '').replace(/[，,]\s*$/u, '')).filter(Boolean)
+}
+
+// Re-audit every parsed field, including scene/lighting/composition and re-opened saved templates.
+function auditDirections(parts: Parts): Parts {
+  const audited: Parts = {}
+  for (const [field, blocks] of Object.entries(parts) as [PromptField, string[]][]) {
+    for (const block of blocks) {
+      if (field === 'negative' || field === 'presetConflict' || /^[{[]/u.test(block) || /：[{[]/u.test(block)) {
+        push(audited, field, block)
+        continue
+      }
+      for (const line of block.split('\n')) {
+        const parsed = readHeading(line)
+        const body = parsed?.body || line
+        const prefix = parsed?.body ? subjectOrPose(parsed.label) : undefined
+        if (prefix && !lookup(parsed!.label)) push(audited, prefix, parsed!.label)
+        if (!subjectOrPose(body, field)) {
+          if (prefix && parsed?.body && !lookup(parsed.label)) push(audited, classifyNote(body), body)
+          else push(audited, field, line)
+          continue
+        }
+        // Light describing hair, or the framing of a stationary body part, is not an identity/pose override.
+        for (const unit of isolateDirections(body)) {
+          if (presetOverride.test(unit)) { push(audited, 'presetConflict', unit); continue }
+          const owner = subjectOrPose(unit, field)
+          if (owner === 'subject' && hasFixedAppearance(unit) && framedBody.test(unit)) {
+            // Keep layout, but remove fixed identity modifiers from the framing instruction.
+            const neutral = unit.replace(/(?:浓密|稀疏|柔顺|凌乱)?(?:黑色|金色|栗棕色|棕色|白色|银色|深色|浅色)?(?:长发|短发|中发|卷发|直发|波波头|马尾)/gu, '头发')
+              .replace(/\b(?:(?:thick|long|short|wavy|curly|black|brown|blonde|silver)\s+)+hair\b/giu, 'hair')
+            if (neutral !== unit && !hasFixedAppearance(neutral)) {
+              const appearance = unit.match(/^(.*?)\s*(?:占据|位于|出现在|靠近|延伸至|is (?:in|at)|fills?|occupies)/iu)?.[1]
+              if (appearance && hasFixedAppearance(appearance)) push(audited, 'subject', appearance)
+              else push(audited, 'subject', unit)
+              push(audited, 'composition', neutral)
+              continue
+            }
+          }
+          const hint = classifyNote(unit)
+          const target = owner || (hint !== 'other' && hint !== 'reference' ? hint : field)
+          const text = target === field && parsed?.body && !(prefix && !lookup(parsed.label)) ? `${parsed.label}：${unit}` : unit
+          push(audited, target, text)
+        }
+      }
+    }
+  }
+  return audited
+}
+
 // These are field-specific defaults for the existing studio presets; keep details optional when the source doesn't call for a person.
 const styleDefaults: Record<string, TextPair> = {
   none: ['沿用原文与参考图的风格，不额外指定。', 'Follow the source and reference style; do not impose a preset.'],
@@ -441,7 +517,7 @@ export type PromptSection = { key: PromptField; label: string; text: string; isD
 export function buildPromptSections(text: string, language: string, preset = 'realistic'): PromptSection[] {
   if (!text.trim()) return []
   const l = language === 'zh' ? 0 : 1
-  const parts = splitSections(text)
+  const parts = auditDirections(splitSections(text))
   const defaults = defaultsFor(preset, Boolean(parts.style?.length))
   const seen = new Set<string>()
   const seenConflicts = new Set<string>()
@@ -490,13 +566,28 @@ export type StudioTemplate = { language: string; sections: PromptSection[] }
 export function applyStudioPresetFields(template: StudioTemplate, presets: Partial<Record<StudioPresetField, string>>): string {
   const { sections, language } = template
   const labels = language === 'zh' ? 0 : 1
+  const normalized = auditDirections(Object.fromEntries(sections.filter(section => !section.isDefault).map(section => [section.key, [section.text]])))
+  const reviewed = sectionOrder.flatMap<PromptSection>(key => {
+    const text = normalized[key]?.join('\n').trim()
+    return text ? [{ key, label: headings[key][labels], text, isDefault: false }] : []
+  })
   const base = formatPromptSections(studioPresetFields.flatMap<PromptSection>(key => {
     const preset = presets[key]?.trim()
     if (preset) return [{ key, label: headings[key][labels], text: preset, isDefault: true }]
-    const original = sections.find(section => section.key === key && !section.isDefault && section.text.trim())
-    return original ? [original] : []
+    return reviewed.filter(section => section.key === key)
   }))
-  const details = sections.filter(section => section.key !== 'presetConflict' && !presetKeys.has(section.key) && !section.isDefault && section.text.trim())
+  const details = reviewed.filter(section => section.key !== 'presetConflict' && !presetKeys.has(section.key)).flatMap(section => {
+    if (section.key === 'negative') return [section]
+    const text = section.text.split('\n').filter(line => {
+      const parsed = readHeading(line)
+      const body = parsed?.body || line
+      if (presets.pose?.trim() && (subjectOrPose(body, section.key) === 'pose' || parsed?.body && subjectOrPose(parsed.label) === 'pose')) return false
+      if (presets.subject?.trim() && (hasFixedAppearance(body) || parsed?.body && hasFixedAppearance(parsed.label))) return false
+      if ((presets.subject?.trim() || presets.pose?.trim() || presets.clothing?.trim()) && sourceImageBinding.test(body)) return false
+      return true
+    }).join('\n').trim()
+    return text ? [{ ...section, text }] : []
+  })
   const groups = groupPromptSections(details, language).map(group => {
     const lines = formatPromptSections(group.sections)
     return group.label ? `【${group.label}】\n${lines}` : lines

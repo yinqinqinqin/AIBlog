@@ -1,15 +1,27 @@
 import hostedImages from './hostedImages.json'
-import type { CharacterCardItem, CostumeItem, PortraitItem, PoseItem, RecipeState } from '@/types/gallery'
+import type { CharacterCardItem, CostumeItem, PortraitItem, PoseItem, RecipeState } from '../types/gallery'
 
 export function referenceImageUrl(src: string): string {
-  if (/^(data:|blob:|https?:\/\/)/i.test(src)) return src
+  if (/^(data:|blob:)/i.test(src)) return src
+  const openPoseSource = 'https://hongye007.github.io/open-pose-costume/custom/'
+  if (src.startsWith(openPoseSource)) {
+    const key = (hostedImages as Record<string, string>)[`img/open-pose-custom/${src.slice(openPoseSource.length)}`]
+    return key ? 'https://oss.an-hao.top/' + key : src
+  }
+  if (/^https?:\/\//i.test(src)) return src
   const path = src.replace(/^\/+/, '')
   const key = (hostedImages as Record<string, string>)[path]
   if (key) return 'https://oss.an-hao.top/' + key
   return 'https://raw.githubusercontent.com/anhao/ai-pose-gallery-zh/70ca565a4dde298357eec65dbe691572b16d292d/' + path
 }
 
+export function supportsPoseDepth(pose: PoseItem): boolean {
+  if (pose.source === 'upload') return false
+  return Boolean(pose.深度图 || /^\/?img\//.test(pose.原图 || pose.缩略图))
+}
+
 export function poseThumbPath(pose: PoseItem, useDepth = Boolean(pose.useDepth)): string {
+  if (useDepth && pose.深度图) return pose.深度图.缩略图
   const raw = pose.缩略图
   if (pose.source === 'upload' || !useDepth || /^(data:|blob:|https?:\/\/)/i.test(raw)) return raw
   const clean = raw.replace(/^\/+/, '')
@@ -21,6 +33,7 @@ export function poseThumbPath(pose: PoseItem, useDepth = Boolean(pose.useDepth))
 }
 
 export function poseImagePath(pose: PoseItem, useDepth = Boolean(pose.useDepth)): string {
+  if (useDepth && pose.深度图) return pose.深度图.原图
   const raw = pose.原图 || pose.缩略图
   if (pose.source === 'upload' || !useDepth || /^(data:|blob:|https?:\/\/)/i.test(raw)) return raw
   const clean = raw.replace(/^\/+/, '')

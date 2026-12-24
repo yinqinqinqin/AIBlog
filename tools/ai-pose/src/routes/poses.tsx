@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { poseImagePath, poseThumbPath, referenceImageUrl } from '@/lib/recipeImages'
+import { poseImagePath, poseThumbPath, referenceImageUrl, supportsPoseDepth } from '@/lib/recipeImages'
 import { cn } from '@/lib/utils'
 import { useStudio } from '@/store/studioStore'
 import type { PoseGroup, PoseItem } from '@/types/gallery'
@@ -406,8 +406,9 @@ function PosesPage() {
           {viewer && (() => {
             const grp = filteredGroups[viewer.groupIndex]
             const it = viewer.item
-            const picked = recipe.pose?.id === it.id && Boolean(recipe.pose?.useDepth) === poseDepthMode
-            const activeImgPath = poseImagePath(it, poseDepthMode)
+            const showDepth = poseDepthMode && supportsPoseDepth(it)
+            const picked = recipe.pose?.id === it.id && Boolean(recipe.pose?.useDepth) === showDepth
+            const activeImgPath = poseImagePath(it, showDepth)
             return (
               <div className="grid md:grid-cols-[1fr_300px]">
                 <div className="relative flex max-h-[78dvh] min-h-[min(360px,65dvh)] items-center justify-center bg-muted/60 p-4">
@@ -454,17 +455,19 @@ function PosesPage() {
                             onClick={() => setPoseDepthMode(false)}
                             className={cn(
                               'rounded px-2 py-0.5 text-[11px] font-medium transition',
-                              !poseDepthMode ? 'bg-background text-foreground shadow-2xs' : 'text-muted-foreground'
+                              !showDepth ? 'bg-background text-foreground shadow-2xs' : 'text-muted-foreground'
                             )}
                           >
                             {t('白模')}
                           </button>
                           <button
                             type="button"
+                            disabled={!supportsPoseDepth(it)}
+                            title={!supportsPoseDepth(it) ? '此视角没有深度图' : undefined}
                             onClick={() => setPoseDepthMode(true)}
                             className={cn(
-                              'rounded px-2 py-0.5 text-[11px] font-medium transition',
-                              poseDepthMode ? 'bg-primary text-primary-foreground shadow-2xs' : 'text-muted-foreground'
+                              'rounded px-2 py-0.5 text-[11px] font-medium transition disabled:opacity-40',
+                              showDepth ? 'bg-primary text-primary-foreground shadow-2xs' : 'text-muted-foreground'
                             )}
                           >
                             {t('深度图')}
@@ -520,25 +523,27 @@ function PosesPage() {
                       <dt className="text-muted-foreground">{t('动作分类')}</dt>
                       <dd className="font-medium">{term(it.分类)}</dd>
                       <dt className="text-muted-foreground">{t('当前模式')}</dt>
-                      <dd className="font-medium">{poseDepthMode ? t('深度图 (Depth Map)') : t('3D 素体白模')}</dd>
-                      <dt className="text-muted-foreground">{t('原图尺寸')}</dt>
-                      <dd className="font-medium">900 × 1200 {poseDepthMode ? 'WebP' : 'PNG'}</dd>
+                      <dd className="font-medium">{showDepth ? t('深度图 (Depth Map)') : it.来源 ? '姿势参考图' : t('3D 素体白模')}</dd>
+                      {!showDepth || !it.来源 ? <>
+                        <dt className="text-muted-foreground">{t('原图尺寸')}</dt>
+                        <dd className="font-medium">{it.宽 ?? 900} × {it.高 ?? 1200} {showDepth ? 'WebP' : 'PNG'}</dd>
+                      </> : null}
                     </dl>
                   </div>
 
                   <div className="flex flex-col gap-2">
                     <Button onClick={() => togglePose(it)} variant={picked ? 'secondary' : 'default'}>
                       {picked ? <CheckIcon className="size-4" /> : <PlusIcon className="size-4" />}
-                      {picked ? t('已在角色配方中（点击移除）') : t('加入角色配方（{mode}）', { mode: poseDepthMode ? t('深度图') : t('白模') })}
+                      {picked ? t('已在角色配方中（点击移除）') : it.来源 && !showDepth ? t('加入角色配方') : t('加入角色配方（{mode}）', { mode: showDepth ? t('深度图') : t('白模') })}
                     </Button>
-                    <div className="grid grid-cols-2 gap-2">
+                    {!it.来源 && <div className="grid grid-cols-2 gap-2">
                       <Button variant="outline" size="sm" asChild>
-                        <a href={referenceImageUrl(activeImgPath)} download={`${it.id}${poseDepthMode ? '_depth.webp' : '.png'}`}>
+                        <a href={referenceImageUrl(activeImgPath)} download={`${it.id}${showDepth ? '_depth.webp' : '.png'}`}>
                           <DownloadIcon className="size-3.5" />
-                          {poseDepthMode ? t('下载深度图') : t('下载 PNG')}
+                          {showDepth ? t('下载深度图') : t('下载 PNG')}
                         </a>
                       </Button>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               </div>

@@ -40,7 +40,7 @@ import {
   stitchRecipeCanvas,
   STYLE_PRESETS,
 } from '@/services/aiGenerator'
-import { poseImagePath, poseThumbPath, referenceImageUrl, uploadedReferences } from '@/lib/recipeImages'
+import { poseImagePath, poseThumbPath, referenceImageUrl, supportsPoseDepth, uploadedReferences } from '@/lib/recipeImages'
 import { useStudio } from '@/store/studioStore'
 import type { RandomScope, ReferenceSlot } from '@/lib/randomRecipe'
 import { selectCostumeView } from '@/lib/costumeSources'
@@ -653,7 +653,7 @@ function StudioPage() {
                       <div className="flex items-center justify-between gap-1">
                         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                           <span className="shrink-0 text-[11px] text-muted-foreground">{t('姿势')}</span>
-                          {recipe.pose.source !== 'upload' && (
+                          {supportsPoseDepth(recipe.pose) && (
                             <div
                               role="group"
                               aria-label={t('切换素体白模或深度图')}

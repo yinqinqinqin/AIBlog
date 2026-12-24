@@ -1,4 +1,5 @@
 import type { CostumeItem, PortraitItem, PoseItem, RecipeState } from '@/types/gallery'
+import { supportsPoseDepth } from './recipeImages'
 
 export type ReferenceSlot = 'portrait' | 'costume' | 'pose'
 export type RandomScope = 'similar' | 'all'
@@ -24,5 +25,7 @@ export function randomSlot(recipe: RecipeState, slot: ReferenceSlot, scope: Rand
   }
   if (!candidates.length) return null
   const picked = candidates[Math.floor(Math.random() * candidates.length)]
-  return { ...recipe, [slot]: slot === 'pose' ? { ...picked, useDepth } : picked }
+  if (slot !== 'pose') return { ...recipe, [slot]: picked }
+  const pose = picked as PoseItem
+  return { ...recipe, pose: { ...pose, useDepth: useDepth && supportsPoseDepth(pose) } }
 }

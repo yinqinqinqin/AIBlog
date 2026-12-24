@@ -76,7 +76,8 @@ describe('图库模板与合成台预设', () => {
     const field = (key: string) => sections.find(section => section.key === key)?.text
     expect(field('output')).toBe('竖幅2：3')
     expect(field('subject')).toContain('身材娇小纤细')
-    expect(field('hair')).toBe('栗棕色微乱的波波头')
+    expect(field('subject')).toContain('栗棕色微乱的波波头')
+    expect(field('hair')).toBeUndefined()
     expect(field('clothing')).toEqual(['白色泡泡袖雪纺短上衣', '内搭粉紫色蕾丝内衣', '露腰', '浅蓝色低腰迷你牛仔裙'].join('\n'))
     expect(field('other')).toBeUndefined()
     const result = applyStudioPresetFields({ language: 'zh', sections }, { subject: '图1人物', clothing: '图2服装', pose: '图3姿势', style: '当前画风' })
@@ -137,9 +138,9 @@ describe('图库模板与合成台预设', () => {
     const input = '发型：黑色长发。&#10;上半身被黑色衣料与头发部分遮挡。&#10;材质与质感：躯干露出黑白横条纹面料，衣料有自然褶皱。&#10;画面质感：保留数字噪点。&#10;光线：柔和侧光。&#10;补充说明： 身材：肩部骨架偏窄。 身材：肩部骨架偏窄 身材： 姿态与互动：双臂屈肘抬在身体两侧 姿态与互动：另一人的一只手从画面左下方伸入 姿态与互动：仅保留这只手和少量前景衣物，不出现第二张脸。 姿态与互动： 相机参数： 光线：柔和侧光';
     const sections = buildPromptSections(input, 'zh')
     const field = (key: string) => sections.find(section => section.key === key && !section.isDefault)?.text
-    expect(field('subject')).toBe('肩部骨架偏窄。')
+    expect(field('subject')?.split('\n').sort()).toEqual(['肩部骨架偏窄。', '黑色长发。'].sort())
     expect(field('pose')).toBe('双臂屈肘抬在身体两侧')
-    expect(field('hair')).toBe('黑色长发。')
+    expect(field('hair')).toBeUndefined()
     expect(field('clothing')).toContain('黑白横条纹面料')
     expect(field('texture')).toBe('保留数字噪点。')
     expect(field('lighting')).toBe('柔和侧光。')
@@ -149,6 +150,37 @@ describe('图库模板与合成台预设', () => {
     expect(result.match(/柔和侧光/gu)).toHaveLength(1)
     expect(result).toContain('另一人的一只手从画面左下方伸入')
     expect(result).not.toMatch(/身材：|姿态与互动：|相机参数：|黑白横条纹|黑色衣料|补充说明|&#/u)
+  })
+
+  it('重审所有栏，把原人物外形和肢体动作归回各自预设，同时保留其他方向', () => {
+    const input = '表情：人物仰头直视上方镜头，双眼睁大，表情俏皮。\n场景：夜晚街边人行道。她弯腰打开旧皮箱。\n构图：从大腿中部以上取景。双臂屈肘抬在身体两侧。\n材质：脸型为鹅蛋脸，肩部骨架偏窄。\n光线：柔和逆光，照片左侧发丝高光。\n参考图与保留项：保留原图人物向后仰头看向相机的姿态。'
+    const sections = buildPromptSections(input, 'zh')
+    const field = (key: string) => sections.find(section => section.key === key && !section.isDefault)?.text || ''
+    expect(field('subject')).toMatch(/鹅蛋脸.*肩部骨架偏窄/s)
+    expect(field('pose')).toMatch(/仰头.*弯腰.*屈肘/s)
+    expect(field('gaze')).toContain('直视上方镜头')
+    expect(field('expression')).toContain('表情俏皮')
+    const joined = applyStudioPresetFields({ language: 'zh', sections }, { subject: '已选人物', pose: '已选动作' })
+    expect(joined).not.toMatch(/鹅蛋脸|骨架偏窄|仰头|弯腰|屈肘/)
+    expect(joined).toMatch(/表情俏皮.*直视上方镜头.*夜晚街边人行道.*从大腿中部以上取景.*柔和逆光.*发丝高光/s)
+    const fallback = applyStudioPresetFields({ language: 'zh', sections }, { clothing: '已选服装' })
+    expect(fallback).toMatch(/人物：\n.*鹅蛋脸.*姿势：\n.*仰头/s)
+  })
+
+  it('英文动作不从镜头和表情混入，单独保留视线和布光', () => {
+    const sections = buildPromptSections('Expression: tilting her head while looking at the camera, a gentle smile.\nLighting: soft light, an oval face.\nLens: 85mm, arms crossed.\nNegative: extra fingers.', 'en')
+    const result = applyStudioPresetFields({ language: 'en', sections }, { subject: 'Current subject', pose: 'Current pose' })
+    expect(result).toMatch(/gentle smile.*looking at the camera.*85mm.*soft light.*extra fingers/s)
+    expect(result).not.toMatch(/tilting her head|oval face|arms crossed/)
+  })
+
+  it('保留人物在画面中的位置，但不把构图里指定的发色和发型传给已选人物', () => {
+    const sections = buildPromptSections('构图：浓密黑色长发占据画面左侧，非对称构图。\n光线：柔和侧光。', 'zh')
+    expect(sections.find(section => section.key === 'subject')?.text).toContain('浓密黑色长发')
+    const result = applyStudioPresetFields({ language: 'zh', sections }, { subject: '当前人物' })
+    expect(result).toContain('头发占据画面左侧')
+    expect(result).toContain('非对称构图')
+    expect(result).not.toContain('黑色长发')
   })
 
   it('不重复保留已经归栏的句子，只追加不同的细节', () => {

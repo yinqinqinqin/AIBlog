@@ -227,8 +227,8 @@ function PortraitsPage() {
                 <div className="px-1.5 pt-2.5 pb-1">
                   <div className="line-clamp-2 min-h-[34px] text-xs leading-snug font-semibold">{portraitStyle(item)}</div>
                   <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-muted-foreground">
-                    <span>{item.id}</span>
-                    <span>CC0</span>
+                    <span className="truncate" title={item.id}>{item.id}</span>
+                    <span className="ml-2 shrink-0" title={item.来源}>{item.来源 ? '授权素材' : 'CC0'}</span>
                   </div>
                 </div>
               </div>
@@ -297,8 +297,8 @@ function PortraitsPage() {
                       <dd className="font-medium">
                         {currentItem.宽} × {currentItem.高}
                       </dd>
-                      <dt className="text-muted-foreground">{t('授权协议')}</dt>
-                      <dd className="font-medium text-emerald-600 dark:text-emerald-400">{t('CC0 1.0 公共领域（可商用）')}</dd>
+                      <dt className="text-muted-foreground">{currentItem.来源 ? '来源' : t('授权协议')}</dt>
+                      <dd className="font-medium">{currentItem.来源 || t('CC0 1.0 公共领域（可商用）')}</dd>
                     </dl>
                   </div>
 
@@ -307,14 +307,14 @@ function PortraitsPage() {
                       {picked ? <CheckIcon className="size-4" /> : <PlusIcon className="size-4" />}
                       {picked ? t('已在角色配方中（点击移除）') : t('加入角色配方')}
                     </Button>
-                    <div className="grid grid-cols-2 gap-2">
+                    {!currentItem.来源 && <div className="grid grid-cols-2 gap-2">
                       <Button variant="outline" size="sm" asChild>
                         <a href={referenceImageUrl(currentItem.原图)} download={`${currentItem.id}.webp`}>
                           <DownloadIcon className="size-3.5" />
                           {t('下载高清原图')}
                         </a>
                       </Button>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               </div>

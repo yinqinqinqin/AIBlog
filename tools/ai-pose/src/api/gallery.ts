@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
-import type { CharacterCardItem, CostumeItem, PortraitItem, PoseGroup, PoseItem } from '@/types/gallery'
+import type { CharacterCardItem, CostumeItem, PortraitItem, PoseGroup, PoseItem } from '../types/gallery'
 
 export const ANGLES = ['正面', '俯视', '仰视', '侧面', '斜侧'] as const
 
@@ -74,14 +74,45 @@ export function buildPoseGroups(items: PoseItem[]): { items: PoseItem[]; groups:
   return { items, groups, lines }
 }
 
+const GALLERY_DATA = '/ai-pose/data/'
+
+async function loadGalleryData<T>(file: string): Promise<T> {
+  const response = await fetch(`${GALLERY_DATA}${file}-zh.json`)
+  if (!response.ok) throw new Error(`加载图库数据失败: HTTP ${response.status}`)
+  return response.json() as Promise<T>
+}
+
+interface AuthorizedGallery {
+  pose: PoseItem[]
+  costume: CostumeItem[]
+  character: PortraitItem[]
+}
+
+let authorizedGallery: Promise<AuthorizedGallery> | undefined
+function loadAuthorizedGallery() {
+  return authorizedGallery ??= loadGalleryData<AuthorizedGallery>('open-pose-custom').catch((error: unknown) => {
+    authorizedGallery = undefined
+    throw error
+  })
+}
+
+function mergeGallery<T extends { id: string; 原图: string }>(existing: T[], additions: T[]): T[] {
+  const ids = new Set(existing.map(item => item.id))
+  const images = new Set(existing.map(item => item.原图).filter(Boolean))
+  return [...additions.filter(item => {
+    if (ids.has(item.id) || images.has(item.原图)) return false
+    ids.add(item.id)
+    images.add(item.原图)
+    return true
+  }), ...existing]
+}
+
 export const posesQuery = queryOptions({
   queryKey: ['gallery', 'poses'],
   staleTime: Infinity,
   queryFn: async () => {
-    const res = await fetch('/ai-pose/data/pose-zh.json')
-    if (!res.ok) throw new Error(`加载姿势数据失败: HTTP ${res.status}`)
-    const data = (await res.json()) as PoseItem[]
-    return buildPoseGroups(data)
+    const [existing, authorized] = await Promise.all([loadGalleryData<PoseItem[]>('pose'), loadAuthorizedGallery()])
+    return buildPoseGroups(mergeGallery(existing, authorized.pose))
   },
 })
 
@@ -89,12 +120,11 @@ export const costumesQuery = queryOptions({
   queryKey: ['gallery', 'costumes'],
   staleTime: Infinity,
   queryFn: async () => {
-    const lists = await Promise.all(['/ai-pose/data/costume-zh.json', '/ai-pose/data/costume-anime-zh.json', '/ai-pose/data/costume-gia-anime-zh.json', '/ai-pose/data/costume-shisei-zh.json'].map(async (url) => {
-      const res = await fetch(url)
-      if (!res.ok) throw new Error(`加载服装数据失败: HTTP ${res.status}`)
-      return (await res.json()) as CostumeItem[]
-    }))
-    return lists.flat()
+    const [lists, authorized] = await Promise.all([
+      Promise.all(['costume', 'costume-anime', 'costume-gia-anime', 'costume-shisei'].map(file => loadGalleryData<CostumeItem[]>(file))),
+      loadAuthorizedGallery(),
+    ])
+    return mergeGallery(lists.flat(), authorized.costume)
   },
 })
 
@@ -102,9 +132,8 @@ export const portraitsQuery = queryOptions({
   queryKey: ['gallery', 'portraits'],
   staleTime: Infinity,
   queryFn: async () => {
-    const res = await fetch('/ai-pose/data/portrait-zh.json')
-    if (!res.ok) throw new Error(`加载人像数据失败: HTTP ${res.status}`)
-    return (await res.json()) as PortraitItem[]
+    const [existing, authorized] = await Promise.all([loadGalleryData<PortraitItem[]>('portrait'), loadAuthorizedGallery()])
+    return mergeGallery(existing, authorized.character)
   },
 })
 

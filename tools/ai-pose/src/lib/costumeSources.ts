@@ -1,4 +1,4 @@
-import type { CostumeItem } from '@/types/gallery'
+import type { CostumeItem } from '../types/gallery'
 
 const SHISEI_REPOSITORY = 'https://github.com/wquguru/shisei'
 const SHISEI_REVISION = '8f61ceab10e45f8d3afd254900903733a0ba76ee'
@@ -9,6 +9,7 @@ export const SHISEI_SOURCE_URLS = {
 }
 
 export const COSTUME_SOURCES = [
+  { id: 'open-pose-custom', label: 'Open Pose & Costume', url: 'https://hongye007.github.io/open-pose-costume/', notice: '经授权接入的自建服装素材；图片由原站提供。' },
   { id: 'gia', label: 'ギア · 写实', url: 'https://ai-costume-gallery.pages.dev/', notice: 'ギア（@giaaibusi）AI 服装参考。' },
   { id: 'gia-anime', label: 'ギア · 动漫', url: 'https://ai-costume-anime-gallery.pages.dev/', notice: '仅收录元数据，图片由ギア原站提供；使用请遵守原站说明。' },
   { id: 'charadb', label: 'たき AI · CharaDB', url: 'https://github.com/taki-ttt/charadb/blob/main/LICENSE', notice: '仅供参考，须遵守原作者限制；请阅读来源条款。' },

@@ -148,7 +148,7 @@ export function costumeName(item: CostumeItem): string {
 }
 
 export function portraitStyle(item: PortraitItem): string {
-  return term(item.发型名称)
+  return term(item.发型名称 || item.标题)
 }
 
 export function portraitTitle(item: PortraitItem): string {
