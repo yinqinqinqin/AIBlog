@@ -11,13 +11,12 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Section } from '@/components/common/FormSection'
 import { idbRead, idbWrite } from '@/lib/idbStorage'
-import { PromptPreview, type PreviewSource } from '@/components/common/PromptPreview'
+import { galleryImage, PromptPreview, type PreviewSource } from '@/components/common/PromptPreview'
 
 export const Route = createFileRoute('/collection')({ staticData: { title: '提示词库' }, component: Collection })
 type Source = PreviewSource
 type Entry = { text: string; language: string; media: string; model: string; sources: Source[] }
 type PromptCase = { id: string; title: string; sources: Source[]; prompts: Entry[] }
-// Preserve existing browser libraries even though importing is no longer exposed in the UI.
 const storageKey = 'private-prompt-inbox-v1'
 const tagsStorageKey = 'private-prompt-case-tags-v1'
 type SavedTags = Record<string, string[]>
@@ -25,6 +24,30 @@ const pageSize = 20
 const identity = (text: string) => text.normalize('NFC').trim().replace(/\s+/gu, ' ')
 const labels: Record<string, string> = { zh: '中文', en: '英文' }
 const rank = (language: string) => language === 'zh' ? 0 : language === 'en' ? 1 : 2
+
+const http = (v: unknown) => typeof v === 'string' && /^https?:\/\//i.test(v) ? v : ''
+function merge(existing: Entry[], incoming: unknown) {
+  if (!Array.isArray(incoming)) throw Error('请选择说明中的 JSON 数组。')
+  const records = new Map(existing.map(e => [identity(e.text), { ...e, sources: [...e.sources] }]))
+  for (const e of incoming) {
+    if (!e || typeof e.text !== 'string' || !e.text.trim() || !Array.isArray(e.sources)) throw Error('文件中有无正文或无来源的记录，未保存。')
+    const k = identity(e.text)
+    const entry = records.get(k) ?? { text: e.text.trim(), language: String(e.language || '未标注'), media: e.media === 'video' ? 'video' : 'image', model: String(e.model || ''), sources: [] as Source[] }
+    for (const s of e.sources) {
+      const url = http(s?.url)
+      if (!url) continue
+      const prior = entry.sources.find(o => o.url === url)
+      const cover = galleryImage(s.cover) || prior?.cover || ''
+      const images = [...new Set<string>([...(prior?.images || []), ...(Array.isArray(s.images) ? s.images.map(galleryImage).filter(Boolean) : [])])]
+      const enriched = { title: String(s.title || prior?.title || '未命名'), url, author: String(s.author || prior?.author || ''), original: http(s.original) || prior?.original || '', cover, images }
+      if (prior) entry.sources[entry.sources.indexOf(prior)] = enriched
+      else entry.sources.push(enriched)
+    }
+    if (!entry.sources.length) throw Error('缺少有效来源链接，未保存。')
+    records.set(k, entry)
+  }
+  return [...records.values()]
+}
 
 function groupCases(entries: Entry[]): PromptCase[] {
   const bySource = new Map<string, { source: Source; prompts: Entry[] }>()
@@ -314,6 +337,29 @@ function Collection() {
   return (
     <>
       <PageHeader title="提示词库" />
+      <section className="flex flex-wrap items-center gap-3 text-sm">
+        <label className="cursor-pointer rounded-lg border px-3 py-2 focus-within:ring-2">
+          导入本地 JSON
+          <Input className="sr-only" disabled={busy} type="file" accept=".json,application/json" onChange={async event => {
+            const file = event.currentTarget.files?.[0]
+            event.currentTarget.value = ''
+            if (!file) return
+            setBusy(true)
+            try {
+              const incoming = JSON.parse(await file.text())
+              const next = merge(await idbRead<Entry[]>(storageKey) ?? [], incoming)
+              await idbWrite(storageKey, next)
+              setEntries(next)
+              setActiveTag('')
+              setPage(0)
+              setMessage('已合并保存，共 ' + next.length + ' 条提示词。')
+            } catch (error) {
+              setMessage(error instanceof Error ? error.message : '导入失败，请检查文件格式。')
+            } finally { setBusy(false) }
+          }} />
+        </label>
+        <span className="text-muted-foreground">案例仅保存在当前浏览器。导入时会合并重复的提示词。</span>
+      </section>
       <Section title="标签筛选" className="@lg/section:grid-cols-1" actions={<>
         <Button type="button" size="sm" variant="outline" disabled={busy || result.length < 2} onClick={() => {
           setShuffleSeed(previous => {
@@ -338,7 +384,7 @@ function Collection() {
         <p ref={resultHeading} tabIndex={-1} className="scroll-mt-20 text-sm text-muted-foreground outline-none">{result.length} 个案例 · 点击封面查看示例大图</p>
         {activeTag && <Button variant="outline" size="sm" className="justify-self-start" onClick={() => pickTag('')}>清除标签筛选：{activeTag}</Button>}
         {pages > 1 && <CollectionPagination page={currentPage} pages={pages} position="顶部翻页" onPage={changePage} />}
-        {!busy && cases.length === 0 && !message && <p className="rounded-lg border p-4 text-sm text-muted-foreground">当前浏览器暂无提示词案例。</p>}
+        {!busy && cases.length === 0 && !message && <p className="rounded-lg border p-4 text-sm text-muted-foreground">当前浏览器暂无提示词案例。请选择本地 JSON 数组文件，每条记录需包含正文 text 和来源列表 sources，来源需提供有效的 url。</p>}
         {!busy && cases.length > 0 && !result.length && <p className="rounded-lg border p-4 text-sm text-muted-foreground">没有符合条件的案例，可以换个标签。</p>}
         <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,385px),1fr))]">
           {result.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(item => <CaseCard key={item.id} item={item} tags={item.tags} customTags={customTags[item.id] || []} options={tagOptions} activeTag={activeTag} preset={apiConfig.stylePreset} onJoin={handleJoin} onTag={pickTag} onSaveTags={tags => saveCaseTags(item.id, tags)} />)}

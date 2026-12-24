@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, Gauge, Layers3, Pipette, Sparkles } from "lucide-react";
+import { ArrowUpRight, Gauge, Rotate3d, Layers3, Pipette, Sparkles } from "lucide-react";
 import "./Toolbox.css";
 
 const studio = "/ai-pose/index.html#/";
@@ -92,6 +92,20 @@ export default function Toolbox() {
               <a className="tool-open" href={studio + "studio"}>进入合成台 <ArrowUpRight /></a>
               <a href={studio + "collection"}>提示词库</a>
               {import.meta.env.DEV && <a href="http://127.0.0.1:57155/studio">本机版</a>}
+            </div>
+          </article>
+          <article className="tool-panel tool-feature tool-gallery">
+            <div className="tool-art tool-figure" aria-hidden="true">
+              <svg viewBox="0 0 180 180" fill="none" stroke="currentColor" strokeWidth="2">
+                <ellipse cx="90" cy="90" rx="80" ry="37" strokeDasharray="4 6" />
+                <path d="M60 68 90 51l30 17v40l-30 17-30-17zM60 68l30 17 30-17M90 85v40" strokeWidth="3"/>
+                <path d="M16 99c8 33 116 42 148 0l-2 14m2-14-14 4" strokeWidth="3"/>
+              </svg>
+            </div>
+            <h3><Rotate3d />多视图转视频</h3>
+            <p>上传单张图片，生成八视图，再用本地 H3 制作旋转视频。</p>
+            <div className="tool-actions">
+              <a className="tool-open" href={studio + "turntable"}>制作旋转视频 <ArrowUpRight /></a>
             </div>
           </article>
         </div>

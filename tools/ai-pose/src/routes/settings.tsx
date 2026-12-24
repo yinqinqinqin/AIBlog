@@ -43,7 +43,7 @@ function FirstSetup() {
 }
 
 function LocalComfySettings() {
-  const [address, setAddress] = useState(() => readLocalComfyAddress() ?? 'http://127.0.0.1:8000')
+  const [address, setAddress] = useState(() => readLocalComfyAddress() ?? 'http://127.0.0.1:8188')
   const [status, setStatus] = useState('')
   const [checking, setChecking] = useState(false)
 
