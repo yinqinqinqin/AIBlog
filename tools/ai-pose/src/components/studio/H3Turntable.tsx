@@ -1,3 +1,5 @@
+import { VideoReferences } from './VideoReferences'
+import type { GenerationHistoryItem } from '@/types/gallery'
 import { FrameExport } from './FrameExport'
 import { multi2511, horizontal, outputId, shotLabel } from '@/lib/multi2511'
 import viewGraph from '@/lib/turnViews.json'
@@ -41,7 +43,7 @@ export function turnGraph(image: string, ratio: number, seed: number, area = 103
 type Graph = Record<string,{class_type:string;inputs:Record<string,unknown>}>
 type Asset = {filename:string;subfolder:string;type:'input'|'output'}
 type Job = {id:string;mode:'views'|'video'|'single';source:Asset;shots?:number[]}
-type Session = {job?:Job;views?:Asset[];movie?:Asset;stills?:Asset[];frames?:Record<number,Asset>}
+type Session = {original?:Asset;job?:Job;views?:Asset[];movie?:Asset;stills?:Asset[];frames?:Record<number,Asset>}
 const keys=['116','216','316','416','516','616','16']
 const order=['316','116','416','16','516','216','616']
 const slots=['164','184','157','185','159','186','167','187']
@@ -49,10 +51,12 @@ const models:Record<string,string>={UNETLoader:'unet_name',CLIPLoader:'clip_name
 const annotated=(a:Asset)=>(a.subfolder?a.subfolder+'/':'')+a.filename+(a.type==='output'?' [output]':'')
 const read=(key:string):Session=>{try{return JSON.parse(sessionStorage.getItem(key)||'{}')}catch{return {}}}
 
-export function H3Turntable({image,address}: {image?:string;address:string}) {
+export function H3Turntable({image,address,history}: {history:GenerationHistoryItem[];image?:string;address:string}) {
   const base=address.trim().replace(/\/+$/,'') || 'http://127.0.0.1:8188'
   const key='turntable-2:'+base
   const [state,setState]=useState<Session>(()=>read(key))
+  const [selected,setSelected]=useState('')
+  const [refining,setRefining]=useState(false)
   const [file,setFile]=useState<File>()
   const [url,setUrl]=useState('')
   const [notice,setNotice]=useState('')
@@ -61,10 +65,10 @@ export function H3Turntable({image,address}: {image?:string;address:string}) {
   const [mp,setMp]=useState(1)
   const [pose,setPose]=useState('')
   const {job,views,movie,frames}=state
-  const locked=busy||!!job
+  const locked=busy||!!job||refining
   const params=({filename,subfolder,type}:Asset)=>new URLSearchParams({filename,subfolder,type})
   const view=(a:Asset)=>base+'/view?'+params(a)
-  const source=url||image
+  const source=url||selected||image||(state.original?view(state.original):undefined)
   function save(next:Session){sessionStorage.setItem(key,JSON.stringify(next));setState(next)}
   useEffect(()=>{if(!file)return;const src=URL.createObjectURL(file);setUrl(src);return()=>URL.revokeObjectURL(src)},[file])
   async function call(path:string,init?:RequestInit){
@@ -154,7 +158,7 @@ export function H3Turntable({image,address}: {image?:string;address:string}) {
         }else if(current.mode==='views' && keys.every(k=>asset(k)?.filename)){
           save({views:[current.source,...order.map(asset)]});setNotice('八视图已就绪，请核对方向和姿势，再生成视频。')
         }else if(current.mode!=='views' && asset(current.mode==='video'?'92':'13')?.filename){
-          save({frames,views,stills:current.mode==='single'?h.outputs[14]?.images:undefined,movie:asset(current.mode==='video'?'92':'13')});setNotice('已保存到本机 ComfyUI/output/turntable')
+          save({original:current.source,frames,views,stills:current.mode==='single'?h.outputs[14]?.images:undefined,movie:asset(current.mode==='video'?'92':'13')});setNotice('已保存到本机 ComfyUI/output/turntable')
         }else{save({frames,views});setNotice('本机生成失败，请查看 ComfyUI 任务日志。')}
       }catch{if(active){setNotice('正在重新连接，仅查询原任务…');timer=window.setTimeout(poll,8000)}}
     }
@@ -169,7 +173,17 @@ export function H3Turntable({image,address}: {image?:string;address:string}) {
     <h1 className="text-2xl font-bold">多视图与旋转视频</h1>
     <Section title="01 · 选择图片" desc="建议主体居中、手脚完整、背景干净。图片仅发送到当前电脑的 ComfyUI。" actions={<Button variant="outline" disabled={locked} onClick={()=>void run('check')}>检查本机模型</Button>}>
       <div className="grid content-start gap-4">
-        <input type="file" className="w-full min-w-0 text-sm file:mr-2 file:rounded-xl file:bg-background file:p-3" aria-label="选择自转图片" accept="image/png,image/jpeg,image/webp" disabled={locked} onChange={e=>{const f=e.target.files?.[0];if(f){setFile(f);save({});setNotice('')}}}/>
+        <input type="file" className="w-full min-w-0 text-sm file:mr-2 file:rounded-xl file:bg-background file:p-3" aria-label="选择自转图片" accept="image/png,image/jpeg,image/webp" disabled={locked} onChange={e=>{const f=e.target.files?.[0];if(f){setSelected('');setFile(f);setNotice('')}}}/>
+        <details className="rounded-lg border bg-background p-3">
+          <summary className="cursor-pointer text-sm">从合成台选择图片（{history.length} 条记录）</summary>
+          <div className="mt-3 grid max-h-72 grid-cols-3 gap-2 overflow-auto">
+            {[...new Set([image,...history.map(h=>h.imageUrl)].filter((s):s is string=>!!s))].map((src,i)=>
+              <button key={i} disabled={locked} aria-pressed={source===src} className="rounded border-2 border-transparent p-1 text-xs aria-pressed:border-primary" onClick={()=>{setFile(undefined);setSelected(src);setNotice('已切换原图。精修前请确认视频中的人物与原图一致。')}}>
+                <img className="h-28 w-full object-contain" src={src} loading="lazy" alt={'合成记录 '+(i+1)}/>{src===image?'当前合成结果':'选择图片'}
+              </button>)}
+          </div>
+          {!image&&!history.length&&<a className="text-sm underline" href="#/studio">暂无记录，前往合成台</a>}
+        </details>
         <label>H3 单图自转 · 5 秒
           <select className="ml-2 rounded border bg-background p-2" value={area} onChange={e=>setArea(Number(e.target.value))} disabled={locked}>
             <option value={1038336}>高精度 · 约 104 万像素</option>
@@ -188,6 +202,7 @@ export function H3Turntable({image,address}: {image?:string;address:string}) {
       {movie?<><video className="max-h-[65vh] w-full" controls loop muted playsInline src={view(movie)}/><Button onClick={()=>void download(movie)}>下载 MP4</Button></>:<p className="text-sm">生成完成后可在此播放和下载。</p>}
       {state.stills && state.stills.length>1 && <FrameExport key={movie?.filename} urls={state.stills.map(view)} />}
     </Section>
+    <VideoReferences key={movie?.filename||'local'} source={source} stills={state.stills} movie={movie?view(movie):undefined} view={view} call={call} upload={upload} locked={busy||!!job} onBusy={setRefining}/>
     <details className="grid gap-3"><summary className="cursor-pointer py-3 font-medium">可选实验 · Qwen 多视图与 H3 多图视频</summary>
       <div className="grid gap-3 pb-4">
         <label className="border-t pt-3">可选 · Qwen Edit 2511 多视图
@@ -229,4 +244,5 @@ export function H3Turntable({image,address}: {image?:string;address:string}) {
     </details>
   </>
 }
+
 
