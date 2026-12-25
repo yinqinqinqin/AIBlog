@@ -1,3 +1,4 @@
+import { featureStatus, protectFeatures, supportsFeatures } from '@/lib/featureLock'
 import { VideoReferences } from './VideoReferences'
 import type { GenerationHistoryItem } from '@/types/gallery'
 import { FrameExport } from './FrameExport'
@@ -26,7 +27,7 @@ export function turnGraph(image: string, ratio: number, seed: number, area = 103
     5: node('MiniMaxH3ImageToVideo', {
       clip: ['3',0], vae: ['4',0], first_frame: ['1',0], last_frame: ['1',0],
       width: size(Math.sqrt(area * ratio)), height: size(Math.sqrt(area / ratio)), length: 124,
-      prompt: "An uninterrupted photorealistic 360-degree turntable product scan. A single completely immobile figure exactly matching the input photograph, rotating as a rigid whole on a hidden motorized base. Already turning at frame one, constant speed through the last frame. One revolution only: front, profile facing screen right, back, profile facing screen left, front. Locked camera, same framing and grey studio background. Preserve exact facial identity, eye shape, nose, lips, expression, skin texture, hairstyle, outfit cut, embroidery placement, fine fabric textures and shoes. Head, gaze, hands, fingers, knees, ankles and shoes remain rigidly fixed relative to torso. No walking, bending, posing, gestures, hair movement or motion blur. Sharp focus, even soft lighting. Silent."
+      prompt: "An uninterrupted photorealistic 360-degree turntable product scan. A single completely immobile figure exactly matching the input photograph, rotating as a rigid whole on a hidden motorized base. Already turning at frame one, constant speed through the last frame. One revolution only: front, profile facing screen right, back, profile facing screen left, front. Locked camera, same framing and grey studio background. Preserve exact facial identity, eye shape, nose, lips, expression, skin texture, hairstyle, outfit cut, embroidery placement, fine fabric textures and shoes. The eyes are painted onto the face, maintaining the exact original pupil position relative to the eyelids. The gaze turns with the head, never tracking the camera. No blinking or eye motion. Head, gaze, hands, fingers, knees, ankles and shoes remain rigidly fixed relative to torso. No walking, bending, posing, gestures, hair movement or motion blur. Sharp focus, even soft lighting. Silent."
     }),
     6: node('BasicGuider', {model:['2',0], conditioning:['5',0]}),
     7: node('KSamplerSelect', {sampler_name:'res_multistep'}),
@@ -61,6 +62,7 @@ export function H3Turntable({image,address,history}: {history:GenerationHistoryI
   const [url,setUrl]=useState('')
   const [notice,setNotice]=useState('')
   const [busy,setBusy]=useState(false)
+  const [protect,setProtect]=useState(true)
   const [area,setArea]=useState(1038336)
   const [mp,setMp]=useState(1)
   const [pose,setPose]=useState('')
@@ -104,7 +106,7 @@ export function H3Turntable({image,address,history}: {history:GenerationHistoryI
         return [...missing].join('、')
       }
       if(mode==='check'){
-        setNotice(['2511 '+(check(multi2511(horizontal,mp,pose,42))||'就绪'),'2509 '+(check(viewGraph)||'就绪'),'多视图视频 '+(check(videoGraph)||'就绪'),'单图直转 '+(check(turnGraph('',1,1))||'就绪')].join(' · '));return
+        setNotice(['五官保护 '+(supportsFeatures(info)?'就绪':'未安装'),'2511 '+(check(multi2511(horizontal,mp,pose,42))||'就绪'),'2509 '+(check(viewGraph)||'就绪'),'多视图视频 '+(check(videoGraph)||'就绪'),'单图直转 '+(check(turnGraph('',1,1))||'就绪')].join(' · '));return
       }
       let graph:Graph=structuredClone(mode==='views'?(shots?multi2511(shots,mp,pose,retry&&shots.length===1&&frames?.[shots[0]]?crypto.getRandomValues(new Uint32Array(1))[0]:42):viewGraph):mode==='video'?videoGraph:turnGraph('',1,1))
       const missing=check(graph)
@@ -127,6 +129,7 @@ export function H3Turntable({image,address,history}: {history:GenerationHistoryI
         if(mode==='single')graph=turnGraph(annotated(input),ratio,crypto.getRandomValues(new Uint32Array(1))[0],area)
         else graph['1'].inputs.image=annotated(input)
       }
+      if(mode==='single'&&protect&&supportsFeatures(info))protectFeatures(graph,'single')
       submitting=true
       const {prompt_id:id}=await (await call('/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:graph})})).json()
       if(!id)throw Error('没有收到任务编号')
@@ -158,7 +161,7 @@ export function H3Turntable({image,address,history}: {history:GenerationHistoryI
         }else if(current.mode==='views' && keys.every(k=>asset(k)?.filename)){
           save({views:[current.source,...order.map(asset)]});setNotice('八视图已就绪，请核对方向和姿势，再生成视频。')
         }else if(current.mode!=='views' && asset(current.mode==='video'?'92':'13')?.filename){
-          save({original:current.source,frames,views,stills:current.mode==='single'?h.outputs[14]?.images:undefined,movie:asset(current.mode==='video'?'92':'13')});setNotice('已保存到本机 ComfyUI/output/turntable')
+          save({original:current.source,frames,views,stills:current.mode==='single'?h.outputs[14]?.images:undefined,movie:asset(current.mode==='video'?'92':'13')});setNotice('已保存到本机 ComfyUI/output/turntable'+(current.mode==='single'?' · '+featureStatus(h.outputs?.[81]?.text?.[0]):''))
         }else{save({frames,views});setNotice('本机生成失败，请查看 ComfyUI 任务日志。')}
       }catch{if(active){setNotice('正在重新连接，仅查询原任务…');timer=window.setTimeout(poll,8000)}}
     }
@@ -184,6 +187,8 @@ export function H3Turntable({image,address,history}: {history:GenerationHistoryI
           </div>
           {!image&&!history.length&&<a className="text-sm underline" href="#/studio">暂无记录，前往合成台</a>}
         </details>
+        <label className="text-sm"><input type="checkbox" checked={protect} disabled={locked} onChange={e=>setProtect(e.target.checked)}/> 原图五官保护 · 视线随头部转动</label>
+        <p className="text-xs text-muted-foreground">本机安装保护节点时，单图视频和高清精修会按眼角对齐原图。大侧脸或检测不可靠时跳过，避免错贴。</p>
         <label>H3 单图自转 · 5 秒
           <select className="ml-2 rounded border bg-background p-2" value={area} onChange={e=>setArea(Number(e.target.value))} disabled={locked}>
             <option value={1038336}>高精度 · 约 104 万像素</option>
@@ -202,7 +207,7 @@ export function H3Turntable({image,address,history}: {history:GenerationHistoryI
       {movie?<><video className="max-h-[65vh] w-full" controls loop muted playsInline src={view(movie)}/><Button onClick={()=>void download(movie)}>下载 MP4</Button></>:<p className="text-sm">生成完成后可在此播放和下载。</p>}
       {state.stills && state.stills.length>1 && <FrameExport key={movie?.filename} urls={state.stills.map(view)} />}
     </Section>
-    <VideoReferences key={movie?.filename||'local'} source={source} stills={state.stills} movie={movie?view(movie):undefined} view={view} call={call} upload={upload} locked={busy||!!job} onBusy={setRefining}/>
+    <VideoReferences protect={protect} key={movie?.filename||'local'} source={source} stills={state.stills} movie={movie?view(movie):undefined} view={view} call={call} upload={upload} locked={busy||!!job} onBusy={setRefining}/>
     <details className="grid gap-3"><summary className="cursor-pointer py-3 font-medium">可选实验 · Qwen 多视图与 H3 多图视频</summary>
       <div className="grid gap-3 pb-4">
         <label className="border-t pt-3">可选 · Qwen Edit 2511 多视图

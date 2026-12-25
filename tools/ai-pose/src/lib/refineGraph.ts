@@ -16,7 +16,7 @@ export function refineGraph(frame:string,original:string,crop:Crop,mp:number,str
   const vae=node(9,'VAELoader',{vae_name:'qwen_image_vae.safetensors'})
   const pixels=node(10,'ImageScaleToTotalPixels',{image,upscale_method:'lanczos',megapixels:mp,resolution_steps:16})
   const latent_image=node(11,'VAEEncode',{pixels,vae})
-  const prompt='精修图一的清晰度，严格锁定图一的视角、人物轮廓、全身姿势、手指、背景、服装和构图。图二是同一人的面部特写，图三是原照，只参考五官身份、发型、衣服纹理。保留图一的头部朝向和表情，背面不出现脸，保留所有遮挡。自然皮肤、发丝和织物细节，清晰写实，禁止改变动作，禁止拼图。'
+  const prompt='精修图一的清晰度，严格锁定图一的视角、人物轮廓、全身姿势、手指、背景、服装和构图。图二是同一人的面部特写，图三是原照，只参考五官身份、发型、衣服纹理。以图二的眼裂、瞳孔相对眼角的位置、鼻形和唇形为准。视线随头部旋转，禁止看向镜头，禁止斜视或移动瞳孔，不补画遮挡的眼睛。保留图一的头部朝向和表情，背面不出现脸，保留所有遮挡。自然皮肤、发丝和织物细节，清晰写实，禁止改变动作，禁止拼图。'
   const conditioning=node(12,'TextEncodeQwenImageEditPlus',{clip,vae,image1:image,image2:face,image3:source,prompt})
   const positive=node(13,'FluxKontextMultiReferenceLatentMethod',{conditioning,reference_latents_method:'index_timestep_zero'})
   const negative=node(14,'ConditioningZeroOut',{conditioning:positive})

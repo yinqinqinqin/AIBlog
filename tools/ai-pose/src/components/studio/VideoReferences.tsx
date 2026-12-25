@@ -1,3 +1,4 @@
+import { featureStatus, protectFeatures, supportsFeatures } from '@/lib/featureLock'
 import { useEffect, useRef, useState } from 'react'
 import { refineGraph } from '@/lib/refineGraph'
 import { Button } from '@/components/ui/button'
@@ -6,7 +7,7 @@ import { Section } from '@/components/common/FormSection'
 type Asset={filename:string;subfolder:string;type:'input'|'output'}
 type Frame={url:string;label:string;asset?:Asset}
 type Props={
-  onBusy:(v:boolean)=>void;source?:string;stills?:Asset[];movie?:string;locked:boolean
+  protect:boolean;onBusy:(v:boolean)=>void;source?:string;stills?:Asset[];movie?:string;locked:boolean
   view:(asset:Asset)=>string;upload:(blob:Blob)=>Promise<Asset>
   call:(path:string,init?:RequestInit)=>Promise<Response>
 }
@@ -34,14 +35,15 @@ async function capture(video:HTMLVideoElement,time:number) {
   return new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('抽帧失败')),'image/png'))
 }
 
-export function VideoReferences({onBusy,source,stills,movie,view,call,upload,locked}:Props) {
+export function VideoReferences({protect,onBusy,source,stills,movie,view,call,upload,locked}:Props) {
   const [videoUrl,setVideoUrl]=useState('')
   const [frames,setFrames]=useState<Frame[]>([])
   const [chosen,setChosen]=useState<number[]>([])
   const [results,setResults]=useState<Record<number,Asset>>({})
   const [count,setCount]=useState(8)
   const [mp,setMp]=useState(4)
-  const [strength,setStrength]=useState(0.2)
+  const [strength,setStrength]=useState(0.12)
+  const [labels,setLabels]=useState<Record<number,string>>({})
   const [status,setStatus]=useState('')
   const [busy,setBusy]=useState(false)
   const [rendering,setRendering]=useState(false)
@@ -118,12 +120,14 @@ export function VideoReferences({onBusy,source,stills,movie,view,call,upload,loc
         if(!response.ok)throw Error('图片读取失败，请重新上传原图。')
         return upload(await response.blob())
       }
+      const enabled=protect&&supportsFeatures(await (await call('/object_info')).json())
       const original=await read(source)
       for(const i of chosen){
         if(stop.current||!alive.current)break
         const f=frames[i]
         const input=f.asset||await read(f.url)
         const prompt=refineGraph(annotated(input),annotated(original),crop,mp,strength)
+        if(enabled)protectFeatures(prompt,'refine',crop)
         setStatus('精修 '+(done+1)+' / '+chosen.length+' · '+f.label+'，请保持本页打开。')
         const id=(await (await call('/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})})).json()).prompt_id
         if(!id)throw Error('没有收到任务编号')
@@ -136,6 +140,7 @@ export function VideoReferences({onBusy,source,stills,movie,view,call,upload,loc
           const result:Asset=h.outputs?.[17]?.images?.[0]
           if(!result?.filename)throw Error('精修失败，请检查本机日志或降低像素。')
           setResults(old=>({...old,[i]:result}))
+          setLabels(old=>({...old,[i]:featureStatus(h.outputs?.[81]?.text?.[0])}))
           done++
           break
         }
@@ -193,7 +198,7 @@ export function VideoReferences({onBusy,source,stills,movie,view,call,upload,loc
     <p role="status" className="text-sm break-all">{status}</p>
     {Object.entries(results).map(([i,a])=><div className="grid gap-2 rounded-xl bg-background p-3" key={i}>
       <div className="grid grid-cols-2 gap-2"><a href={frames[+i].url} target="_blank" rel="noreferrer">{frames[+i].label} · 原帧<img src={frames[+i].url} alt="原帧"/></a>
-      <a href={view(a)} target="_blank" rel="noreferrer">高清 PNG · 查看原尺寸<img src={view(a)} alt="精修结果"/></a></div>
+      <a href={view(a)} target="_blank" rel="noreferrer">高清 PNG · {labels[+i]}<img src={view(a)} alt="精修结果"/></a></div>
       <Button variant="outline" onClick={async()=>{try{const r=await fetch(view(a));if(!r.ok)throw Error('下载失败');const link=document.createElement('a');link.href=URL.createObjectURL(await r.blob());link.download=a.filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}catch{setStatus('请在本机输出目录查看图片。')}}}>下载高清 PNG</Button>
     </div>)}
   </Section>
