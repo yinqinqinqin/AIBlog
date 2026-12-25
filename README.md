@@ -101,6 +101,12 @@ npm run build
 
 AI 配音台有独立入口 `/ai-voice/index.html`，可从「工具 → AI 创作」打开。使用火山方舟 Agent Plan 的豆包语音，不依赖角色合成台或 ComfyUI。OSS 网页使用配音前，请在你自己的电脑上运行 `node scripts/agent-plan-relay.mjs`，允许浏览器访问本地网络，再在「方舟配置」填写订阅专属密钥。`npm run build:voice` 可只更新配音静态文件；`npm run build:studio` 会构建两套工具页面。
 
+### 3D 高斯展示
+
+在「工具 → AI 创作 → 3D 高斯展示」打开独立查看器 `/ai-gaussian/index.html`。内置原创演示「夜航环」，也可打开或拖入本地 `.ply`（3DGS）、`.splat`、`.spz`、`.ksplat`、`.sog` 模型；模型不离开浏览器。查看器需要 WebGL 2，不负责训练，也不把视频转成模型。
+
+首次构建在博客根目录执行 `npm ci --prefix tools/gaussian`，再执行 `npm run build:gaussian`。新产物位于 `public/ai-gaussian`，运行 `npm run build` 后会进入 `dist/ai-gaussian`。构建随附第三方许可，不包含参考仓库的代码或模型。
+
 ### 同步已缓存的公共参考图
 
 在博客根目录运行下方命令，把路径替换成包含 `gallery-assets.txt` 的原项目目录。

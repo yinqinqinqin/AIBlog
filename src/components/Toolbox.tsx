@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, AudioLines, Gauge, Rotate3d, Layers3, Pipette, Sparkles } from "lucide-react";
+import { ArrowUpRight, AudioLines, Gauge, Orbit, Rotate3d, Layers3, Pipette, Sparkles } from "lucide-react";
 import "./Toolbox.css";
 
 const studio = "/ai-pose/index.html#/";
@@ -120,6 +120,22 @@ export default function Toolbox() {
             <p>上传单张图片，生成八视图，再用本地 H3 制作旋转视频。</p>
             <div className="tool-actions">
               <a className="tool-open" href={studio + "turntable"}>制作旋转视频 <ArrowUpRight /></a>
+            </div>
+          </article>
+          <article className="tool-panel tool-feature">
+            <div className="tool-art tool-figure" aria-hidden="true">
+              <svg viewBox="0 0 180 180" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="90" cy="90" r="75" opacity=".32" strokeDasharray="3 6" />
+                <ellipse cx="90" cy="90" rx="65" ry="26" transform="rotate(-26 90 90)" />
+                <ellipse cx="90" cy="90" rx="63" ry="24" transform="rotate(43 90 90)" opacity=".78" />
+                <path d="M90 58 115 89 90 121 65 89Z M65 89h50 M90 58v63" strokeWidth="2.5" />
+                <circle cx="43" cy="115" r="5" fill="currentColor" /><circle cx="126" cy="50" r="4" fill="currentColor" />
+              </svg>
+            </div>
+            <h3><Orbit />3D 高斯展示</h3>
+            <p>在浏览器中旋转、缩放高斯模型，也可打开自己的 3DGS 文件。</p>
+            <div className="tool-actions">
+              <a className="tool-open" href="/ai-gaussian/index.html">进入高斯展示 <ArrowUpRight /></a>
             </div>
           </article>
         </div>

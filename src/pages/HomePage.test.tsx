@@ -56,6 +56,9 @@ describe("blog pages", () => {
     expect(tools.getByRole("link", { name: "提示词库" })).toHaveAttribute("href", "/ai-pose/index.html#/collection");
     expect(tools.queryByRole("heading", { name: "参考图库" })).not.toBeInTheDocument();
     expect(tools.getByRole("link", { name: "制作旋转视频" })).toHaveAttribute("href", "/ai-pose/index.html#/turntable");
+    const gaussian = tools.getByRole("heading", { name: "3D 高斯展示" }).closest("article");
+    expect(gaussian).not.toBeNull();
+    expect(within(gaussian!).getByRole("link", { name: "进入高斯展示" })).toHaveAttribute("href", "/ai-gaussian/index.html");
     fireEvent.change(tools.getByLabelText("HEX 色值"), { target: { value: "#FF0080" } });
     expect(tools.getByText("RGB (255, 0, 128)")).toBeVisible();
     fireEvent.change(tools.getByLabelText("贴图格式"), { target: { value: "RGBA8" } });

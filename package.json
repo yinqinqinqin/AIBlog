@@ -10,6 +10,7 @@
     "prebuild": "npm run generate:articles",
     "build:studio": "npm --prefix tools/ai-pose run build",
     "build:voice": "npm --prefix tools/ai-pose run build:voice",
+    "build:gaussian": "npm --prefix tools/gaussian run build",
     "build": "tsc -b && vite build",
     "deploy:oss": "npm run build && node scripts/deploy-oss.mjs",
     "sync:articles": "node scripts/sync-articles-oss.mjs",

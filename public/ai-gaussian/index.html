@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在浏览器中旋转、缩放与查看 3D 高斯模型。">
+  <meta name="theme-color" content="#11131b">
+  <title>3D 高斯展示 · AnHao 工具</title>
+  <script type="module" crossorigin src="/ai-gaussian/assets/index-DpzzqwlC.js"></script>
+  <link rel="stylesheet" crossorigin href="/ai-gaussian/assets/index-Bie2v6XT.css">
+</head>
+<body>
+  <header class="top">
+    <a class="back" href="/category/tools" aria-label="返回博客工具">‹ <span>博客工具</span></a>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span> 3D 高斯展示</div>
+    <button id="open" class="primary" type="button">打开本地模型</button>
+    <input id="file" type="file" accept=".ply,.splat,.spz,.ksplat,.sog" hidden>
+  </header>
+  <main class="layout">
+    <section class="stage" id="stage" aria-label="模型预览区">
+      <div class="viewport" id="viewport" aria-label="3D 模型。左右方向键旋转，上下方向键俯仰，加减键缩放，Home 复位。" tabindex="0"></div>
+      <div class="stage-top"><span><i></i> 3DGS 视窗</span><output id="angle" aria-label="旋转角度">000°</output></div>
+      <div class="center-status" id="loading" role="status">正在加载演示…</div>
+      <div class="drop-hint" aria-hidden="true">松开鼠标，打开本地模型</div>
+      <div class="stage-bottom"><span class="gesture">拖动旋转 · 滚轮或双指缩放</span><button class="small" id="fullscreen" type="button" aria-pressed="false">全屏</button></div>
+      <div class="error" id="error" role="alert" hidden></div>
+    </section>
+    <aside class="panel" aria-label="模型与视图设置">
+      <div class="panel-heading"><p>3D GAUSSIAN SPLATTING</p><h1>高斯查看器</h1><span>打开模型，自由查看任意角度。</span></div>
+      <section class="block model-block">
+        <label>当前模型</label><h2 id="model-name">夜航环 · 演示</h2>
+        <dl><div><dt>来源</dt><dd id="model-source">内置演示</dd></div><div><dt>高斯点</dt><dd id="model-count">—</dd></div></dl>
+        <button id="demo" class="secondary" type="button">载入演示</button>
+      </section>
+      <section class="block">
+        <h2>视图控制</h2>
+        <div class="controls">
+          <button data-view="front" type="button">正面</button><button data-view="back" type="button">背面</button>
+          <button data-view="reset" type="button">复位</button><button id="spin" type="button" aria-pressed="false">自动旋转</button>
+          <button id="flip" type="button" aria-pressed="false">翻转上下</button><button id="pitch" type="button" aria-pressed="false">自由俯仰</button>
+        </div>
+      </section>
+      <section class="formats"><h2>打开你的模型</h2><p>支持 PLY（3DGS）、SPLAT、SPZ、KSPLAT、SOG。文件只在当前浏览器读取，不上传。</p><p>用于查看已有模型，不训练模型，也不把视频转成 3D。</p></section>
+    </aside>
+  </main>
+</body>
+</html>
