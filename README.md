@@ -99,7 +99,7 @@ npm run build
 
 浏览器版默认使用火山方舟 Agent Plan + Seedream 5.5，只需填写订阅专属密钥。「浏览器配置 → 本地 ComfyUI」可预留本机地址并测试连接，不会切换生图方式。OSS 静态版默认使用当前电脑的本机转发；本地博客开发/预览在默认端口下使用同源转发。见 [浏览器配置与参考图片保存说明](tools/ai-pose/README.md)，其中也说明了换电脑和共用 HTTPS 转发的区别。
 
-AI 配音台有独立入口 `/ai-voice/index.html`，可从「工具 → AI 创作」打开。支持火山方舟 Agent Plan 和 ElevenLabs，不依赖角色合成台或 ComfyUI。OSS 网页使用配音前，请在你自己的电脑上运行 `node scripts/agent-plan-relay.mjs` 并允许浏览器访问本地网络，两个服务使用各自的密钥。`npm run build:voice` 可只更新配音静态文件；`npm run build:studio` 会构建两套工具页面。
+AI 配音台有独立入口 `/ai-voice/index.html`，可从「工具 → AI 创作」打开。使用火山方舟 Agent Plan 的豆包语音，不依赖角色合成台或 ComfyUI。OSS 网页使用配音前，请在你自己的电脑上运行 `node scripts/agent-plan-relay.mjs`，允许浏览器访问本地网络，再在「方舟配置」填写订阅专属密钥。`npm run build:voice` 可只更新配音静态文件；`npm run build:studio` 会构建两套工具页面。
 
 ### 同步已缓存的公共参考图
 

@@ -4,7 +4,7 @@ export { voices } from './voiceCatalog'
 export const maxToneLength = 240
 export const maxScriptLength=2000
 const historyKey='ai-voice-dubbing:v1'
-export type DubbingTake={id:string;text:string;voice:string;rate:number;createdAt:number;audio:Blob;provider?:'elevenlabs';voiceName?:string}
+export type DubbingTake={id:string;text:string;voice:string;rate:number;createdAt:number;audio:Blob;voiceName?:string}
 export const readDubbingHistory=async()=>await idbRead<DubbingTake[]>(historyKey)??[]
 export const saveDubbingTake=(take:DubbingTake)=>idbUpdate<DubbingTake[]>(historyKey,old=>[take,...(old??[]).filter(x=>x.id!==take.id)].slice(0,12))
 

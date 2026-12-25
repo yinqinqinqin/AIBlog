@@ -2,13 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tsconfigPaths from "vite-tsconfig-paths";
-import { createElevenLabsHandler } from './scripts/elevenlabs-local.mjs'
-
-const elevenLabsLocal = () => ({
-  name: 'elevenlabs-local',
-  configureServer(server: import('vite').ViteDevServer) { server.middlewares.use(createElevenLabsHandler()) },
-  configurePreviewServer(server: import('vite').PreviewServer) { server.middlewares.use(createElevenLabsHandler()) },
-})
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -67,7 +60,6 @@ export default defineConfig(({ mode }) => ({
     setupFiles: './src/test/setup.ts',
   },
   plugins: [
-    elevenLabsLocal(),
     react({
       babel: {
         plugins: mode === 'development' ? ['react-dev-locator'] : [],

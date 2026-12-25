@@ -108,4 +108,13 @@ describe('Agent Plan AI 配音',()=>{
     const saved=await readDubbingHistory()
     expect(saved).toHaveLength(12);expect(saved[0].id).toBe('13');expect(saved[11].id).toBe('2');expect(saved[0].audio).toBe(audio)
   })
+  it('保留旧服务的已生成音频及音色名称，无需重新连接', async () => {
+    const audio = await readDubbingAudio(response())
+    const prior = { id: 'prior-voice', text: '旧配音', voice: 'custom-voice', voiceName: '原音色', provider: 'elevenlabs', rate: 0, createdAt: 1, audio }
+    await saveDubbingTake(prior)
+    await saveDubbingTake({ id: 'new-voice', text: '新配音', voice: voices[0].id, rate: 0, createdAt: 2, audio })
+    const [current, previous] = await readDubbingHistory()
+    expect(current.id).toBe('new-voice')
+    expect(previous).toMatchObject({ id: prior.id, voiceName: prior.voiceName, audio })
+  })
 })

@@ -25,9 +25,3 @@ export function voiceConnection({protocol, hostname, port}: Pick<Location, 'prot
   const sameOrigin = protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(hostname) && ['4173', '5173'].includes(port)
   return { sameOrigin, url: sameOrigin ? '/api/voice/tts' : 'http://127.0.0.1:8787/api/voice/tts' }
 }
-
-export function elevenRelayOrigin({ protocol, hostname, port }: Pick<Location, 'protocol' | 'hostname' | 'port'>) {
-  if (voiceConnection({ protocol, hostname, port }).sameOrigin) return ''
-  if (protocol === 'https:' && hostname === 'oss.an-hao.top' && !port) return 'http://127.0.0.1:8787'
-  return null
-}
