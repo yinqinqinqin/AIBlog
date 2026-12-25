@@ -46,6 +46,25 @@ export async function idbSet<T>(key: string, value: T): Promise<void> {
   }
 }
 
+// 在同一个事务里更新索引，避免不同标签页互相覆盖。
+export async function idbUpdate<T>(key:string, update:(value:T|undefined)=>T, entries:ReadonlyArray<readonly [string,unknown]>=[]):Promise<T> {
+  const db=await openDb()
+  try {
+    return await new Promise<T>((resolve,reject)=>{
+      const tx=db.transaction(STORE_NAME,'readwrite')
+      const store=tx.objectStore(STORE_NAME)
+      const req=store.get(key)
+      let value:T
+      req.onsuccess=()=>{
+        try { value=update(req.result as T|undefined);store.put(value,key);for(const [k,v] of entries)store.put(v,k) }
+        catch(error){ reject(error);tx.abort() }
+      }
+      tx.oncomplete=()=>resolve(value)
+      tx.onerror=tx.onabort=()=>reject(tx.error||new Error('浏览器存储写入失败'))
+    })
+  } finally {db.close()}
+}
+
 // 确认保存成功的操作必须等待事务提交。
 export async function idbWrite<T>(key: string, value: T): Promise<void> {
   const db = await openDb()

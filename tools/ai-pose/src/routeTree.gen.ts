@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CharactersRouteImport } from './routes/characters'
 import { Route as CollectionRouteImport } from './routes/collection'
 import { Route as CostumesRouteImport } from './routes/costumes'
+import { Route as DubbingRouteImport } from './routes/dubbing'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as PortraitsRouteImport } from './routes/portraits'
 import { Route as PosesRouteImport } from './routes/poses'
@@ -38,6 +39,11 @@ const CollectionRoute = CollectionRouteImport.update({
 const CostumesRoute = CostumesRouteImport.update({
   id: '/costumes',
   path: '/costumes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DubbingRoute = DubbingRouteImport.update({
+  id: '/dubbing',
+  path: '/dubbing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuideRoute = GuideRouteImport.update({
@@ -76,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/characters': typeof CharactersRoute
   '/collection': typeof CollectionRoute
   '/costumes': typeof CostumesRoute
+  '/dubbing': typeof DubbingRoute
   '/guide': typeof GuideRoute
   '/portraits': typeof PortraitsRoute
   '/poses': typeof PosesRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/characters': typeof CharactersRoute
   '/collection': typeof CollectionRoute
   '/costumes': typeof CostumesRoute
+  '/dubbing': typeof DubbingRoute
   '/guide': typeof GuideRoute
   '/portraits': typeof PortraitsRoute
   '/poses': typeof PosesRoute
@@ -101,6 +109,7 @@ export interface FileRoutesById {
   '/characters': typeof CharactersRoute
   '/collection': typeof CollectionRoute
   '/costumes': typeof CostumesRoute
+  '/dubbing': typeof DubbingRoute
   '/guide': typeof GuideRoute
   '/portraits': typeof PortraitsRoute
   '/poses': typeof PosesRoute
@@ -115,6 +124,7 @@ export interface FileRouteTypes {
     | '/characters'
     | '/collection'
     | '/costumes'
+    | '/dubbing'
     | '/guide'
     | '/portraits'
     | '/poses'
@@ -127,6 +137,7 @@ export interface FileRouteTypes {
     | '/characters'
     | '/collection'
     | '/costumes'
+    | '/dubbing'
     | '/guide'
     | '/portraits'
     | '/poses'
@@ -139,6 +150,7 @@ export interface FileRouteTypes {
     | '/characters'
     | '/collection'
     | '/costumes'
+    | '/dubbing'
     | '/guide'
     | '/portraits'
     | '/poses'
@@ -152,6 +164,7 @@ export interface RootRouteChildren {
   CharactersRoute: typeof CharactersRoute
   CollectionRoute: typeof CollectionRoute
   CostumesRoute: typeof CostumesRoute
+  DubbingRoute: typeof DubbingRoute
   GuideRoute: typeof GuideRoute
   PortraitsRoute: typeof PortraitsRoute
   PosesRoute: typeof PosesRoute
@@ -188,6 +201,13 @@ declare module '@tanstack/react-router' {
       path: '/costumes'
       fullPath: '/costumes'
       preLoaderRoute: typeof CostumesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dubbing': {
+      id: '/dubbing'
+      path: '/dubbing'
+      fullPath: '/dubbing'
+      preLoaderRoute: typeof DubbingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/guide': {
@@ -240,6 +260,7 @@ const rootRouteChildren: RootRouteChildren = {
   CharactersRoute: CharactersRoute,
   CollectionRoute: CollectionRoute,
   CostumesRoute: CostumesRoute,
+  DubbingRoute: DubbingRoute,
   GuideRoute: GuideRoute,
   PortraitsRoute: PortraitsRoute,
   PosesRoute: PosesRoute,

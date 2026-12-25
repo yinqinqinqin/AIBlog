@@ -52,6 +52,7 @@ describe("blog pages", () => {
     );
     const tools = within(screen.getByLabelText("工具分类"));
     expect(tools.getByRole("link", { name: "进入合成台" })).toHaveAttribute("href", "/ai-pose/index.html#/studio");
+    expect(tools.getByRole("link", { name: "进入配音台" })).toHaveAttribute("href", "/ai-voice/index.html");
     expect(tools.getByRole("link", { name: "提示词库" })).toHaveAttribute("href", "/ai-pose/index.html#/collection");
     expect(tools.queryByRole("heading", { name: "参考图库" })).not.toBeInTheDocument();
     expect(tools.getByRole("link", { name: "制作旋转视频" })).toHaveAttribute("href", "/ai-pose/index.html#/turntable");

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, Gauge, Rotate3d, Layers3, Pipette, Sparkles } from "lucide-react";
+import { ArrowUpRight, AudioLines, Gauge, Rotate3d, Layers3, Pipette, Sparkles } from "lucide-react";
 import "./Toolbox.css";
 
 const studio = "/ai-pose/index.html#/";
@@ -92,6 +92,20 @@ export default function Toolbox() {
               <a className="tool-open" href={studio + "studio"}>进入合成台 <ArrowUpRight /></a>
               <a href={studio + "collection"}>提示词库</a>
               {import.meta.env.DEV && <a href="http://127.0.0.1:57155/studio">本机版</a>}
+            </div>
+          </article>
+          <article className="tool-panel tool-feature">
+            <div className="tool-art tool-figure" aria-hidden="true">
+              <svg viewBox="0 0 180 180" fill="none" stroke="currentColor" strokeLinecap="round">
+                <circle cx="90" cy="90" r="72" opacity=".4" strokeDasharray="3 6" />
+                <circle cx="90" cy="90" r="54" opacity=".28" />
+                {[16,32,55,82,57,30,16].map((h,i)=><path key={i} d={`M${42+i*16} ${90-h/2}v${h}`} strokeWidth="4" />)}
+              </svg>
+            </div>
+            <h3><AudioLines />AI 配音</h3>
+            <p>输入旁白、台词或解说文案，选择音色，生成可试听和下载的配音。</p>
+            <div className="tool-actions">
+              <a className="tool-open" href="/ai-voice/index.html">进入配音台 <ArrowUpRight /></a>
             </div>
           </article>
           <article className="tool-panel tool-feature tool-gallery">
